@@ -512,7 +512,8 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
         const extracted = parseMetadataFromEstree(node.data.estree as Program);
         if (extracted) {
           // Next.js has no top-level image field, so the index image comes from openGraph.images
-          if (extracted.image) {
+          // Checks the key, since a value that can't be resolved (a variable) reads as undefined
+          if ('image' in extracted) {
             throw new Error(
               `Metadata "image" is not a valid Next.js metadata field. Use "openGraph.images" instead:\n` +
                 `  openGraph: {\n` +

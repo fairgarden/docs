@@ -1604,4 +1604,32 @@ export const metadata = {
       'Metadata "image" is not a valid Next.js metadata field',
     );
   });
+
+  it('should throw when metadata has a top-level image field set to a variable', async () => {
+    const input = `# Code Highlighter
+
+A powerful code highlighting component.
+
+export const metadata = {
+  image: previewImage,
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/code-highlighter/page.mdx', value: input };
+
+    await expect(processor.run(tree, file as any)).rejects.toThrow(
+      'Metadata "image" is not a valid Next.js metadata field',
+    );
+  });
 });
