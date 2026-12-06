@@ -522,6 +522,13 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
             );
           }
 
+          // A variable in the list reads as undefined, so keep only the keywords written as strings
+          if (Array.isArray(extracted.keywords)) {
+            extracted.keywords = extracted.keywords.filter(
+              (keyword: unknown): keyword is string => typeof keyword === 'string',
+            );
+          }
+
           // Kept apart from `metadata`, whose missing fields are merged back into the export.
           indexImage = getOpenGraphImage(
             'openGraph' in extracted ? extracted.openGraph : undefined,

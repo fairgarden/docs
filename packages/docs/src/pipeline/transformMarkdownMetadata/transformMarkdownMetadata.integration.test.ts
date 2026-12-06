@@ -1605,6 +1605,38 @@ export const metadata = {
     );
   });
 
+  it('should drop keywords that are variables', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  keywords: [extraKeyword, 'button'],
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    expect(mockSyncPageIndex.mock.calls[0][0].metadata?.keywords).toEqual(['button']);
+  });
+
   it('should throw when metadata has a top-level image field set to a variable', async () => {
     const input = `# Code Highlighter
 
