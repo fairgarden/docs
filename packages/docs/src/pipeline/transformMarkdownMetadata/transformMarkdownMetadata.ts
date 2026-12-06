@@ -212,15 +212,8 @@ function convertEstreeObjectToPlain(
   ) {
     return node.value as string | number | boolean | null;
   }
-  if (
-    typeof node === 'object' &&
-    node !== null &&
-    'type' in node &&
-    node.type === 'Identifier' &&
-    'name' in node
-  ) {
-    return node.name as string;
-  }
+  // Anything else, including a variable, can't be resolved without running the module.
+  // A variable's name is not its value, so it is left undefined rather than read as a string.
   return undefined;
 }
 

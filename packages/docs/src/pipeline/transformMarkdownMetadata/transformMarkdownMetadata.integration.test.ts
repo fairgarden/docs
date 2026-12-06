@@ -1499,6 +1499,44 @@ export const metadata = {
     expect(callArgs.metadata?.image).toEqual(expected);
   });
 
+  it.each([
+    ['a variable', 'previewImages'],
+    ['an image whose URL is a variable', `[{ url: previewUrl, alt: 'Preview' }]`],
+  ])('should skip openGraph.images given as %s', async (_name, images) => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  openGraph: {
+    images: ${images},
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toBeUndefined();
+  });
+
   it('should skip an Open Graph image whose URL is not a string', async () => {
     const { syncPageIndex } = await import('../syncPageIndex');
     const mockSyncPageIndex = vi.mocked(syncPageIndex);
