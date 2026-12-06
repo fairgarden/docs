@@ -27,7 +27,7 @@ Always reference these instructions first and fallback to search or bash command
 - **Run specific tests**: `pnpm test --run loadServerCodeSource` or `pnpm test --run integration.test.ts` for targeted testing
 - **Run browser tests**: `pnpm test:browser --run` -- requires podman or docker. Starts a containerized Playwright server and runs browser tests against it.
 - **Run browser tests in CI**: In a `mcr.microsoft.com/playwright` container image, run `pnpm test:browser:unconfined` directly — no container engine needed. Only use in a CI environment.
-- **Run end-to-end tests**: `pnpm test:e2e` -- Playwright builds and serves the docs export itself.
+- **Run end-to-end tests**: `pnpm test:e2e` -- Playwright builds and serves the docs export itself. Tests locate a demo's preview with `.demo-component`, which every content component puts on its preview surface. Avoid `.demo`: it also holds the source, so an assertion can pass on source text alone. Landing page demos have no `.demo-component` and still use `.demo`.
 - **ALWAYS use `--run` flag** to avoid watch mode when running tests programmatically
 - **Do NOT use `--`** in test commands (e.g., avoid `pnpm test -- --run`)
 - **Use VS Code Vitest extension** whenever possible for interactive test development and debugging
@@ -39,6 +39,8 @@ Always reference these instructions first and fallback to search or bash command
 - Build: `pnpm docs:build` -- static export into `docs/export`
 - Serve the built export: `pnpm docs:start` -- runs on http://localhost:3000
 - Regenerate committed `types.md` / `page.mdx` output: `pnpm docs:validate` -- rewrites files in place and reports what changed.
+- Update demo screenshots: `pnpm docs:screenshot` -- runs the e2e tests tagged `@screenshot`, which write images into `docs/public`. A page shows one by listing it first in `openGraph.images` of its `metadata` export, which also puts it on the page's card in the section index.
+- Bench demos (`docs/app/bench`): each demo's `page.tsx` renders the demo like any other, and the raw benchmark lives in `demo/page.tsx`, which `BenchViewer` loads in an iframe.
 
 ## Validation
 

@@ -82,7 +82,7 @@ export function DemoContent(props: ContentProps<object>) {
             selectedVariant={demo.selectedVariant}
             onVariantChange={selectVariant}
           />
-          <div className={styles.demoSurface}>
+          <div className={`${styles.demoSurface} demo-component`}>
             <DemoError error={demo.error} />
             {demo.component}
           </div>

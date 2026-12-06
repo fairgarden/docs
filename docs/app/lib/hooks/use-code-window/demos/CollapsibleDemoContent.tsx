@@ -78,7 +78,7 @@ export function CollapsibleDemoContent(props: ContentProps<object>) {
         <span key={slug} id={slug} className={styles.fileRefs} />
       ))}
       <div className={styles.container}>
-        <div className={styles.demoSection}>
+        <div className={`${styles.demoSection} demo-component`}>
           <DemoError error={demo.error} />
           {demo.component}
         </div>

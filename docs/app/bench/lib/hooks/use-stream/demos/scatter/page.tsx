@@ -1,15 +1,6 @@
-'use client';
 import * as React from 'react';
-import { ScatterChart, generateScatterPoints } from '../scatterChart';
-
-const points = generateScatterPoints(50_000);
+import { DemoStreamingScatterPerformance } from '.';
 
 export default function Page() {
-  // @focus-start @padding 1
-  return (
-    <ScatterChart.Root points={points}>
-      <ScatterChart.Chunk>{(point) => <ScatterChart.Point point={point} />}</ScatterChart.Chunk>
-    </ScatterChart.Root>
-  );
-  // @focus-end
+  return <DemoStreamingScatterPerformance />;
 }
