@@ -52,7 +52,7 @@ type ReturnValue = Promise<SourceEnhancer | { default: SourceEnhancer }>;
 
 ### LazySourceEnhancer
 
-A source enhancer built by [`createLazySourceEnhancer`](#createlazysourceenhancer). It isn't `sync`, since
+A source enhancer built by `createLazySourceEnhancer`. It isn't `sync`, since
 whether it returns a promise depends on whether it has loaded yet.
 
 ```typescript

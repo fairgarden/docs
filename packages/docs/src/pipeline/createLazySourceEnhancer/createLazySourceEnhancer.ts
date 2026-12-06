@@ -11,7 +11,7 @@ import { callEnhancer, getEnhancerName } from '../loadIsomorphicCodeVariant/runS
 export type LoadSourceEnhancer = () => Promise<SourceEnhancer | { default: SourceEnhancer }>;
 
 /**
- * A source enhancer built by {@link createLazySourceEnhancer}. It isn't `sync`, since
+ * A source enhancer built by `createLazySourceEnhancer`. It isn't `sync`, since
  * whether it returns a promise depends on whether it has loaded yet.
  */
 export interface LazySourceEnhancer {

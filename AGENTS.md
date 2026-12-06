@@ -47,6 +47,8 @@ Always reference these instructions first and fallback to search or bash command
   1. Install dependencies and build the library (`pnpm docs:lib`)
   2. Run tests to ensure no regressions
   3. Build the docs site (`pnpm docs:build`) and check `pnpm docs:validate` reports no changes
+  4. Run `pnpm -F ./docs link-check` on that build. CI fails on a broken anchor, such as a
+     `{@link}` in a type's JSDoc that points at a section the rendered page has no id for.
 - **ALWAYS run `pnpm prettier`, `pnpm eslint` and `pnpm typescript` before you are done** or the CI will fail.
 
 ## Common Tasks
