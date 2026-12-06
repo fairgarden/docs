@@ -207,6 +207,56 @@ describe('metadataToMarkdown', () => {
     expect(result).toContain('![Button screenshot](/lib/components/button/screenshot.png)');
   });
 
+  it('should not rewrite protocol-relative image URLs when path is provided', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '//cdn.example.com/button.png',
+            alt: 'Button image',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data, {
+      path: 'app/lib/components/page.mdx',
+    });
+
+    expect(result).toContain('![Button image](//cdn.example.com/button.png)');
+  });
+
+  it('should rewrite absolute image URLs when path uses Windows separators', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '/lib/components/button/screenshot.png',
+            alt: 'Button screenshot',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data, {
+      path: 'app\\lib\\components\\page.mdx',
+    });
+
+    expect(result).toContain(
+      '![Button screenshot](../../../public/lib/components/button/screenshot.png)',
+    );
+  });
+
   it('should handle pages without keywords', () => {
     const data: PagesMetadata = {
       title: 'Components',

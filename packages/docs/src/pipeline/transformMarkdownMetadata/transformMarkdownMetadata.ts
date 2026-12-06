@@ -459,6 +459,34 @@ function createMetadataExport(metadata: ExtractedMetadata): {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Reads the image a page index shows from `openGraph.images`, which Next.js accepts as one
+ * image or a list of them. Only the first image is used, and only when its URL is a string:
+ * an expression such as `new URL(...)` can't be resolved at build time.
+ */
+function getOpenGraphImage(openGraph: unknown): ExtractedMetadata['image'] {
+  if (!isRecord(openGraph)) {
+    return undefined;
+  }
+  const firstImage: unknown = Array.isArray(openGraph.images)
+    ? openGraph.images[0]
+    : openGraph.images;
+  if (typeof firstImage === 'string') {
+    return { url: firstImage };
+  }
+  if (isRecord(firstImage) && typeof firstImage.url === 'string') {
+    return {
+      url: firstImage.url,
+      alt: typeof firstImage.alt === 'string' && firstImage.alt ? firstImage.alt : undefined,
+    };
+  }
+  return undefined;
+}
+
 export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions?]> = (
   options = {},
 ) => {
@@ -489,10 +517,8 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
       ) {
         const extracted = parseMetadataFromEstree(node.data.estree as Program);
         if (extracted) {
-          // Extract image from openGraph.images (Next.js has no top-level image field)
-          const rawMetadata = extracted as Record<string, unknown>;
-
-          if (rawMetadata.image) {
+          // Next.js has no top-level image field, so the index image comes from openGraph.images
+          if (extracted.image) {
             throw new Error(
               `Metadata "image" is not a valid Next.js metadata field. Use "openGraph.images" instead:\n` +
                 `  openGraph: {\n` +
@@ -501,24 +527,11 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
             );
           }
 
-          const openGraph = rawMetadata.openGraph as Record<string, unknown> | undefined;
-          if (openGraph) {
-            const images = openGraph.images as Array<Record<string, unknown> | string> | undefined;
-            if (Array.isArray(images) && images.length > 0) {
-              const firstImage = images[0];
-              if (typeof firstImage === 'string') {
-                extracted.image = { url: firstImage };
-              } else if (
-                typeof firstImage === 'object' &&
-                firstImage !== null &&
-                'url' in firstImage
-              ) {
-                extracted.image = {
-                  url: firstImage.url as string,
-                  alt: (firstImage.alt as string) || undefined,
-                };
-              }
-            }
+          const image = getOpenGraphImage(
+            'openGraph' in extracted ? extracted.openGraph : undefined,
+          );
+          if (image) {
+            extracted.image = image;
           }
           metadata = extracted;
           metadataNode = node;

@@ -39,7 +39,7 @@ Always reference these instructions first and fallback to search or bash command
 - Build: `pnpm docs:build` -- static export into `docs/export`
 - Serve the built export: `pnpm docs:start` -- runs on http://localhost:3000
 - Regenerate committed `types.md` / `page.mdx` output: `pnpm docs:validate` -- rewrites files in place and reports what changed.
-- Update demo screenshots: `pnpm docs:screenshot` -- runs the e2e tests tagged `@screenshot`, which write images into `docs/public` (tracked by Git LFS through `.gitattributes`). A page shows one by listing it first in `openGraph.images` of its `metadata` export, which also puts it on the page's card in the section index.
+- Update demo screenshots: `pnpm docs:screenshot` -- runs the e2e tests tagged `@screenshot`, which write images into `docs/public` (tracked by Git LFS through `.gitattributes`). CI's e2e job fails when a regenerated image differs from the committed one, so rerun this after changing anything a screenshot shows. A page shows one by listing it first in `openGraph.images` of its `metadata` export, which also puts it on the page's card in the section index.
 - Bench demos (`docs/app/bench`): each demo's `page.tsx` renders the demo like any other, and the raw benchmark lives in `demo/page.tsx`, which `BenchViewer` loads in an iframe.
 
 ## Validation

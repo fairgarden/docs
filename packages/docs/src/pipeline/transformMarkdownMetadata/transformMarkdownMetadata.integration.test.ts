@@ -1413,6 +1413,83 @@ export const metadata =
     });
   });
 
+  it.each([
+    ['a single URL', `'/preview.png'`, { url: '/preview.png' }],
+    [
+      'a single image',
+      `{ url: '/preview.png', alt: 'Preview' }`,
+      { url: '/preview.png', alt: 'Preview' },
+    ],
+  ])('should extract image when openGraph.images is %s', async (_name, images, expected) => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  openGraph: {
+    images: ${images},
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toEqual(expected);
+  });
+
+  it('should skip an Open Graph image whose URL is not a string', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  openGraph: {
+    images: [{ url: new URL('https://example.com/preview.png'), alt: 'Preview' }],
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toBeUndefined();
+  });
+
   it('should throw when metadata has top-level image field', async () => {
     const input = `# Code Highlighter
 

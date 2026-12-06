@@ -12,14 +12,15 @@ import type { Audience } from '../../createSitemap/types';
  * This makes images visible when viewing the markdown in editors or GitHub.
  *
  * @param imageUrl - The image URL to convert
- * @param indexFilePath - The relative path of the index file (e.g., `app/lib/components/page.mdx`)
+ * @param indexFilePath - The relative path of the index file (e.g., `app/lib/components/page.mdx`), with either separator
  * @returns The relative path to the image in the `public/` directory, or the original URL if not applicable
  */
 function toRelativePublicUrl(imageUrl: string, indexFilePath: string | undefined): string {
-  if (!indexFilePath || !imageUrl.startsWith('/')) {
+  // `//host/path` is protocol-relative, so it points at another site rather than `public/`.
+  if (!indexFilePath || !imageUrl.startsWith('/') || imageUrl.startsWith('//')) {
     return imageUrl;
   }
-  const dirParts = indexFilePath.split('/').filter(Boolean);
+  const dirParts = indexFilePath.replaceAll('\\', '/').split('/').filter(Boolean);
   // Remove the filename to get just the directory parts
   dirParts.pop();
   const prefix = '../'.repeat(dirParts.length);
