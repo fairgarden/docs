@@ -9,6 +9,7 @@ import { parseImportsAndComments } from '../pipeline/loaderUtils';
 import { isFrameSpan } from '../pipeline/parseSource/isFrameSpan';
 import { fallbackToHast } from './fallbackFormat';
 import { buildStringFallback } from './buildStringFallback';
+import { createLazySourceEnhancer } from '../pipeline/createLazySourceEnhancer';
 
 /**
  * `buildStringFallback` is the inline analog of the loader's deferred fallback: it
@@ -180,6 +181,23 @@ describe('buildStringFallback', () => {
       const result = buildStringFallback(source, undefined, 'test.ts', [
         createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 }),
         createLoadOnDemandEnhancer(),
+      ]);
+
+      expect(result).toMatchObject({ totalLines: 30, focusedLines: 12, collapsible: true });
+    });
+
+    it('skips one whose name an enhancer before it recorded, as useCode does', () => {
+      const annotate: SyncSourceEnhancerObject = {
+        name: 'annotate',
+        sync: true,
+        enhance: (root) => root,
+      };
+      const annotateLazy = createLazySourceEnhancer('annotate', async () => annotate);
+
+      const result = buildStringFallback(source, undefined, 'test.ts', [
+        annotate,
+        annotateLazy,
+        createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 }),
       ]);
 
       expect(result).toMatchObject({ totalLines: 30, focusedLines: 12, collapsible: true });

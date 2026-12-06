@@ -135,7 +135,8 @@ has loaded. So, while server rendering and hydrating, `useSourceEnhancing` runs 
 order until the first one the tree hasn't recorded that isn't an object with `sync: true` (the
 `createEnhanceCodeEmphasis` ones are); that one and the rest run right after hydration. The
 loading fallback (`buildStringFallback`) is built only from `CodeHighlighter`'s own
-`sourceEnhancers`, and stops at the first enhancer that isn't `sync`. The preflight that decides
+`sourceEnhancers`, and follows the same rule, names included, so it windows the code as the
+hydrated block will. The preflight that decides
 whether a block tracks hydration (`holdsBackDuringHydration`) may over-predict but must never
 under-predict what is held back: a `sync` enhancer can return a root without the names recorded
 before it.
