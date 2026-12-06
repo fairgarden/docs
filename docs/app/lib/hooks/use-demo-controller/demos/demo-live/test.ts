@@ -17,7 +17,7 @@ async function open(page: Page) {
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));
   await page.goto(route);
-  const demo = page.locator('.demo').first();
+  const demo = page.locator('.demo-component').first();
   await expect(demo).toContainText('Type Whatever You Want Below', { timeout: 15000 });
   // use-editable sets contentEditable to 'plaintext-only', so match by presence.
   const editable = demo.locator('pre[contenteditable]').first();
@@ -44,9 +44,12 @@ test('demo-live renders the live preview and editable source', async ({ page }) 
   page.on('pageerror', (error) => errors.push(error));
 
   await page.goto(route);
-  await expect(page.locator('.demo').first()).toContainText('Type Whatever You Want Below', {
-    timeout: 15000,
-  });
+  await expect(page.locator('.demo-component').first()).toContainText(
+    'Type Whatever You Want Below',
+    {
+      timeout: 15000,
+    },
+  );
 
   // A working demo mounts and renders its content without throwing.
   expect(errors, 'the demo should mount without uncaught errors').toEqual([]);

@@ -1511,4 +1511,334 @@ export const metadata = {
     const callArgs = mockSyncPageIndex.mock.calls[0][0];
     expect(callArgs.metadata?.audience).toBeUndefined();
   });
+
+  it('should extract image from openGraph.images', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Code Highlighter
+
+A powerful code highlighting component.
+
+## Features
+
+export const metadata =
+  /** @type {import('@fairgarden/docs/createSitemap/types').NextMetadata} */ ({
+    keywords: [],
+    openGraph: {
+      images: [{ url: '/lib/components/code-highlighter/screenshot.png', alt: 'Code Highlighter' }],
+    }
+  });`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/code-highlighter/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toEqual({
+      url: '/lib/components/code-highlighter/screenshot.png',
+      alt: 'Code Highlighter',
+    });
+  });
+
+  it('should keep the Open Graph image out of the exported metadata', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+## Usage
+
+## Styling
+
+export const metadata = {
+  openGraph: {
+    images: [{ url: '/preview.png', alt: 'Preview' }],
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    // Next.js has no top-level `image` field, so only the index receives it.
+    expect(mockSyncPageIndex.mock.calls[0][0].metadata?.image).toEqual({
+      url: '/preview.png',
+      alt: 'Preview',
+    });
+    const metadataJs = extractMetadataJs(tree);
+    expect(metadataJs).toContain('sections:');
+    expect(metadataJs).not.toContain('image: {');
+  });
+
+  it.each([
+    ['a single URL', `'/preview.png'`, { url: '/preview.png' }],
+    [
+      'a single image',
+      `{ url: '/preview.png', alt: 'Preview' }`,
+      { url: '/preview.png', alt: 'Preview' },
+    ],
+  ])('should extract image when openGraph.images is %s', async (_name, images, expected) => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  openGraph: {
+    images: ${images},
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toEqual(expected);
+  });
+
+  it.each([
+    ['a variable', 'previewImages'],
+    ['an image whose URL is a variable', `[{ url: previewUrl, alt: 'Preview' }]`],
+  ])('should skip openGraph.images given as %s', async (_name, images) => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  openGraph: {
+    images: ${images},
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toBeUndefined();
+  });
+
+  it('should skip an Open Graph image whose URL is not a string', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  openGraph: {
+    images: [{ url: new URL('https://example.com/preview.png'), alt: 'Preview' }],
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    const callArgs = mockSyncPageIndex.mock.calls[0][0];
+    expect(callArgs.metadata?.image).toBeUndefined();
+  });
+
+  it('should throw when metadata has top-level image field', async () => {
+    const input = `# Code Highlighter
+
+A powerful code highlighting component.
+
+## Features
+
+export const metadata = {
+  image: { url: '/explicit-image.png', alt: 'Explicit' },
+  openGraph: {
+    images: [{ url: '/og-image.png', alt: 'OG Image' }],
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/code-highlighter/page.mdx', value: input };
+
+    await expect(processor.run(tree, file as any)).rejects.toThrow(
+      'Metadata "image" is not a valid Next.js metadata field',
+    );
+  });
+
+  it('should drop keywords that are variables', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  keywords: [extraKeyword, 'button'],
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    expect(mockSyncPageIndex.mock.calls[0][0].metadata?.keywords).toEqual(['button']);
+  });
+
+  it('should ignore metadata properties with computed keys', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    // The key of `[image]` is whatever the variable holds, not the string 'image'.
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  [image]: 'Something else',
+  [title]: 'Not the title',
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    expect(mockSyncPageIndex.mock.calls[0][0].metadata?.title).toBe('Button');
+    // The inferred title reaches the export too, since `[title]` doesn't define `title`
+    expect(extractMetadataJs(tree)).toContain('title: "Button"');
+  });
+
+  it('should throw when metadata has a top-level image field set to a variable', async () => {
+    const input = `# Code Highlighter
+
+A powerful code highlighting component.
+
+export const metadata = {
+  image: previewImage,
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/code-highlighter/page.mdx', value: input };
+
+    await expect(processor.run(tree, file as any)).rejects.toThrow(
+      'Metadata "image" is not a valid Next.js metadata field',
+    );
+  });
 });

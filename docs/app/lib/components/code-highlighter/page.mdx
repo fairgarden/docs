@@ -530,4 +530,13 @@ These types are available by importing from `@fairgarden/docs/CodeHighlighter/ty
 export const metadata =
   /** @type {import('@fairgarden/docs/createSitemap/types').NextMetadata} */ ({
     keywords: ['syntax highlighting', 'code block', 'demo', 'precompute', 'variants', 'fallback'],
+    openGraph: {
+      images: [
+        {
+          /* file://./../../../../public/lib/components/code-highlighter/demos/demo-variants.png */
+          url: '/lib/components/code-highlighter/demos/demo-variants.png',
+          alt: 'Highlighted Code with Variants',
+        },
+      ],
+    },
   });

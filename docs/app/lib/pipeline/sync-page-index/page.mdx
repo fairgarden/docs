@@ -154,6 +154,20 @@ A clickable button component.
 
 The index has two zones separated by the `DO NOT EDIT AFTER THIS LINE` marker. You can freely edit the **list above** the marker to reorder entries, rename titles, and add [tags](#tags). The **outline sections below** the marker are fully managed — never edit them manually. After changing the list, run `pnpm docs:run validate` and the outlines will be regenerated to match.
 
+### Page Images
+
+A page with an image (the first entry of its `openGraph.images`) gets it under its heading. An image served from the site root is linked through the `public/` directory of `rootContext`, so it also shows on GitHub and in editors:
+
+```mdx
+## Button
+
+A clickable button component.
+
+![Button preview](../../public/components/button.png)
+```
+
+That link is relative to the index file, so it would point at the wrong path in the browser. [`transformMarkdownRelativePaths`](../transform-markdown-relative-paths/page.mdx) rewrites it to `/components/button.png` when the page is rendered, and `markdownToMetadata` reads it back the same way.
+
 ---
 
 ## Extra Metadata

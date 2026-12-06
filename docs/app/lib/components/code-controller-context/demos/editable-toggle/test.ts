@@ -12,7 +12,7 @@ test('editable-toggle starts read-only and edits after clicking Edit', async ({ 
   page.on('pageerror', (error) => pageErrors.push(error));
 
   await page.goto(route);
-  const demo = page.locator('.demo').first();
+  const demo = page.locator('.demo-component').first();
   await expect(demo).toContainText('Read-only until you click Edit', { timeout: 15000 });
 
   // Starts read-only (`initialDisabled`): the editable affordance only appears once the

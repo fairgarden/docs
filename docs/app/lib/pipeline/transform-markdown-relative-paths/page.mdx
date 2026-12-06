@@ -6,6 +6,7 @@ The `transformMarkdownRelativePaths` plugin is a Remark plugin that automaticall
 
 - **Page extension stripping** - Removes `/page.tsx`, `/page.jsx`, `/page.js`, `/page.mdx`, `/page.md` from URLs
 - **Relative path resolution** - Converts `./` and `../` paths to absolute URLs based on current file location
+- **Public images** - Serves images linked into `public/` from the site root
 - **Native markdown compatibility** - Works with standard markdown linking syntax
 - **Automatic integration** - Included by default when using the Next.js plugin
 
@@ -198,6 +199,22 @@ The plugin correctly handles deeply nested directory structures:
 
 [Guides](../../../guides/page.mdx)
 ```
+
+### Images in `public/`
+
+An image linked into the `public/` directory shows on GitHub and in editors, but Next.js serves that directory from the site root. The plugin rewrites any image link that climbs with `../` into `public/` to the URL it's served at:
+
+```markdown
+<!-- Input (from app/components/page.mdx) -->
+
+![Button preview](../../public/components/button.png)
+
+<!-- Output -->
+
+/components/button.png
+```
+
+[`syncPageIndex`](../sync-page-index/page.mdx#page-images) writes index images in this form. Other image URLs are left unchanged.
 
 ## Configuration
 

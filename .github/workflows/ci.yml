@@ -155,16 +155,38 @@ jobs:
         # produces an empty value when those calls fail, which breaks the
         # prerender of demos that link back to the source tree.
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install Git LFS
+        # Screenshots are committed as LFS pointers. With git-lfs installed, staging a
+        # regenerated screenshot hashes it into a pointer to compare with the committed one,
+        # so the check below never has to download the committed image.
+        run: apt-get update && apt-get install -y --no-install-recommends git-lfs && git lfs install
       - uses: ./.github/actions/setup
       - name: Build @fairgarden/docs
         run: pnpm docs:lib
       - name: Run end-to-end tests
         # Playwright's `webServer` builds and serves the docs export itself.
         run: pnpm -F "./docs" run test:e2e:unconfined
+      - name: Screenshots committed?
+        # The `@screenshot` tests rewrite their images in `docs/public` on every run. Staging
+        # them runs each image through the LFS filter; `git status` alone would report every
+        # rewritten image as changed, because its size differs from the pointer checked out.
+        run: |
+          git add -A -- docs/public
+          if ! git diff --cached --exit-code --stat -- docs/public; then
+            echo "::error::Screenshots are out of date. Run \`pnpm docs:screenshot\` and commit the result."
+            exit 1
+          fi
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: playwright-report
           path: docs/playwright-report/
+          retention-days: 7
+      - name: Upload screenshots
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: screenshots
+          path: docs/public/**/demos/*.png
           retention-days: 7

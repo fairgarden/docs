@@ -52,7 +52,7 @@ export function CollapsibleDemoContentLoading(props: ContentLoadingProps<object>
         />
       ))}
       <div className={styles.container}>
-        <div className={styles.demoSection}>{props.component}</div>
+        <div className={`${styles.demoSection} demo-component`}>{props.component}</div>
         <div className={styles.codeSection}>
           <CodeBlockHeader menu={<CodeActionsMenu loading />}>
             {tabs && tabs.length > 0 && (

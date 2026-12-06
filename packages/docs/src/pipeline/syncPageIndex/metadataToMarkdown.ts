@@ -5,6 +5,7 @@ import type { Heading, Paragraph, Image, Link, Root, Code } from 'mdast';
 import type { ExtractedMetadata, HeadingHierarchy } from '../transformMarkdownMetadata/types';
 import { heading, paragraph, text, link, comment } from './createMarkdownNodes';
 import type { Audience } from '../../createSitemap/types';
+import { fromRelativePublicUrl, toRelativePublicUrl } from './relativePublicUrl';
 
 /**
  * Escapes underscores in a string for markdown compatibility.
@@ -182,6 +183,13 @@ export interface MetadataToMarkdownOptions {
    * users validate the file.
    */
   path?: string;
+  /**
+   * The path from the generated file's directory to the site's `public/` directory.
+   * When set, page images served from the site root (`/lib/button.png`) are linked
+   * through it, so they also show in editors and on GitHub.
+   * @example '../../../public'
+   */
+  publicPath?: string;
 }
 
 /**
@@ -635,7 +643,7 @@ export function metadataToMarkdownAst(
   data: PagesMetadata,
   options: MetadataToMarkdownOptions = {},
 ): Root {
-  const { editableMarker, indexWrapperComponent, path } = options;
+  const { editableMarker, indexWrapperComponent, path, publicPath } = options;
   const { title: mainTitle, description: mainDescription, pages, pageMetadata } = data;
   const children: Root['children'] = [];
 
@@ -755,7 +763,7 @@ export function metadataToMarkdownAst(
         children: [
           {
             type: 'image',
-            url: image.url,
+            url: toRelativePublicUrl(image.url, publicPath),
             alt: image.alt || pageTitle,
           },
         ],
@@ -1072,7 +1080,7 @@ export function metadataToMarkdown(
   // Support legacy signature where second param was editableMarker string
   const normalizedOptions: MetadataToMarkdownOptions =
     typeof options === 'string' ? { editableMarker: options } : options;
-  const { editableMarker, indexWrapperComponent, path } = normalizedOptions;
+  const { editableMarker, indexWrapperComponent, path, publicPath } = normalizedOptions;
 
   const { title, description, pages, pageMetadata } = data;
   const lines: string[] = [];
@@ -1184,7 +1192,7 @@ export function metadataToMarkdown(
 
     // Add image if available
     if (image) {
-      lines.push(`![${image.alt || pageTitle}](${image.url})`);
+      lines.push(`![${image.alt || pageTitle}](${toRelativePublicUrl(image.url, publicPath)})`);
       lines.push('');
     }
 
@@ -1738,7 +1746,7 @@ export async function markdownToMetadata(markdown: string): Promise<PagesMetadat
       if (currentPage && node.type === 'image') {
         const imageNode = node as ImageNode;
         currentPage.image = {
-          url: imageNode.url,
+          url: fromRelativePublicUrl(imageNode.url),
           alt: imageNode.alt || currentPage.title || currentPage.slug || '',
         };
         return;

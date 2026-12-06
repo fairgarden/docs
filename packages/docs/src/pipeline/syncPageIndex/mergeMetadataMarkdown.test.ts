@@ -1881,4 +1881,28 @@ export const metadata =
       expect(result).toContain('## Input Button');
     });
   });
+
+  it('should link images through the public directory when publicPath is provided', async () => {
+    const newMetadata: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '/components/button.png',
+            alt: 'Button preview',
+          },
+        },
+      ],
+    };
+
+    const result = await mergeMetadataMarkdown(undefined, newMetadata, {
+      publicPath: '../../public',
+    });
+
+    expect(result).toContain('![Button preview](../../public/components/button.png)');
+  });
 });

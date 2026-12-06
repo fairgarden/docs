@@ -3,8 +3,9 @@ import { pathToFileURL } from 'node:url';
 
 import { visit } from 'unist-util-visit';
 import type { Plugin } from 'unified';
-import type { Link } from 'mdast';
+import type { Image, Link } from 'mdast';
 import { fileUrlToPortablePath } from '../loaderUtils/fileUrlToPortablePath';
+import { fromRelativePublicUrl } from '../syncPageIndex/relativePublicUrl';
 
 /**
  * Remark plugin that strips page file extensions from URLs.
@@ -17,6 +18,7 @@ import { fileUrlToPortablePath } from '../loaderUtils/fileUrlToPortablePath';
  * - ./code-highlighter/page.mdx -> /components/code-highlighter (when processed from /components/page.mdx)
  * - ../code-highlighter/page.tsx -> /code-highlighter (when processed from /components/button/page.mdx)
  * - /(public)/components/page.tsx -> /components
+ * - ![Button](../../public/button.png) -> ![Button](/button.png)
  * This allows URLs to resolve when reading in VSCode and Github
  */
 export const transformMarkdownRelativePaths: Plugin = () => {
@@ -49,6 +51,11 @@ export const transformMarkdownRelativePaths: Plugin = () => {
 
         node.url = node.url.replace(/\/$/, '');
       }
+    });
+
+    // Images linked into `public/` (as page indexes write them) are served from the site root.
+    visit(tree, 'image', (node: Image) => {
+      node.url = fromRelativePublicUrl(node.url);
     });
   };
 };
