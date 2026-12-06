@@ -17,7 +17,7 @@ Always reference these instructions first and fallback to search or bash command
 
 ### Bootstrap, Build, and Test the Repository
 
-- **Prerequisites**: Node.js 22.18.0+ required. Install pnpm: `npm install -g pnpm@11.9.0`
+- **Prerequisites**: Node.js 22.18.0+ required. Install pnpm: `npm install -g pnpm@11.9.0`. Install [Git LFS](https://git-lfs.com) and run `git lfs install` once in the clone: demo screenshots are stored in LFS, and without its hooks a push sends only their pointers.
 - **Install dependencies**: `pnpm install --no-frozen-lockfile` -- takes 15-20 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes.
 - **Build the library**: `pnpm docs:lib` (alias for `pnpm release:build`, which builds everything in `/packages/*`) -- takes 5-10 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes.
 - **Type checking**: `pnpm typescript` -- takes 10-15 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes. It only covers `packages/docs`; the docs site is type checked by `pnpm docs:build`.
@@ -39,7 +39,7 @@ Always reference these instructions first and fallback to search or bash command
 - Build: `pnpm docs:build` -- static export into `docs/export`
 - Serve the built export: `pnpm docs:start` -- runs on http://localhost:3000
 - Regenerate committed `types.md` / `page.mdx` output: `pnpm docs:validate` -- rewrites files in place and reports what changed.
-- Update demo screenshots: `pnpm docs:screenshot` -- runs the e2e tests tagged `@screenshot`, which write images into `docs/public`. A page shows one by listing it first in `openGraph.images` of its `metadata` export, which also puts it on the page's card in the section index.
+- Update demo screenshots: `pnpm docs:screenshot` -- runs the e2e tests tagged `@screenshot`, which write images into `docs/public` (tracked by Git LFS through `.gitattributes`). A page shows one by listing it first in `openGraph.images` of its `metadata` export, which also puts it on the page's card in the section index.
 - Bench demos (`docs/app/bench`): each demo's `page.tsx` renders the demo like any other, and the raw benchmark lives in `demo/page.tsx`, which `BenchViewer` loads in an iframe.
 
 ## Validation
