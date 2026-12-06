@@ -1,14 +1,6 @@
 import type { Plugin } from 'unified';
-import type { Parent, Html, Paragraph } from 'mdast';
-import { isMetaLinkParagraph } from './isMetaLinkParagraph';
-
-// MDX JSX types
-interface MdxJsxFlowElement {
-  type: 'mdxJsxFlowElement';
-  name: string | null;
-  attributes: Array<any>;
-  children: Array<any>;
-}
+import type { Parent } from 'mdast';
+import { isDemoOrTypesNode, isMetaLinkParagraph } from './isMetaLinkParagraph';
 
 /**
  * Remark plugin that cleans up meta link patterns in markdown.
@@ -53,93 +45,7 @@ export const transformMarkdownMetaLinks: Plugin = () => {
       const next = children[i + 1];
       const separator = children[i + 2]; // May not exist
 
-      let hasDemo = false;
-
-      // Check if current node is an HTML element containing a Demo component without .Title
-      if (current?.type === 'html') {
-        const htmlNode = current as Html;
-        hasDemo = htmlNode.value.includes('<Demo') && !htmlNode.value.includes('.Title');
-      } else if (current?.type === 'mdxJsxFlowElement') {
-        // Check if current node is an MDX JSX element (for imported Demo components)
-        const mdxNode = current as MdxJsxFlowElement;
-        if (mdxNode.name && mdxNode.name.includes('Demo') && !mdxNode.name.includes('.Title')) {
-          hasDemo = true;
-        }
-      } else if (current?.type === 'paragraph') {
-        // Check if paragraph contains only a single HTML node with a Demo component
-        const paragraphNode = current as Paragraph;
-        if (paragraphNode.children.length === 1 && paragraphNode.children[0].type === 'html') {
-          const htmlNode = paragraphNode.children[0] as Html;
-          hasDemo = htmlNode.value.includes('<Demo') && !htmlNode.value.includes('.Title');
-        } else if (
-          paragraphNode.children.length >= 2 &&
-          paragraphNode.children[0].type === 'html' &&
-          paragraphNode.children[paragraphNode.children.length - 1].type === 'html'
-        ) {
-          // Check if this looks like a Demo component with opening and closing tags
-          const openingTag = paragraphNode.children[0] as Html;
-          const closingTag = paragraphNode.children[paragraphNode.children.length - 1] as Html;
-
-          if (
-            openingTag.value.includes('<Demo') &&
-            !openingTag.value.includes('.Title') &&
-            closingTag.value.includes('</Demo')
-          ) {
-            hasDemo = true;
-          }
-        } else {
-          // Check if paragraph contains any HTML nodes with Demo components (mixed content)
-          hasDemo = paragraphNode.children.some((child) => {
-            return (
-              child.type === 'html' &&
-              child.value.includes('<Demo') &&
-              !child.value.includes('.Title')
-            );
-          });
-        }
-      }
-
-      // Also check for Types components (e.g., <TypesSomething />)
-      if (!hasDemo) {
-        if (current?.type === 'html') {
-          const htmlNode = current as Html;
-          hasDemo = htmlNode.value.includes('<Types') && !htmlNode.value.includes('.Title');
-        } else if (current?.type === 'mdxJsxFlowElement') {
-          const mdxNode = current as MdxJsxFlowElement;
-          if (mdxNode.name && mdxNode.name.includes('Types') && !mdxNode.name.includes('.Title')) {
-            hasDemo = true;
-          }
-        } else if (current?.type === 'paragraph') {
-          const paragraphNode = current as Paragraph;
-          if (paragraphNode.children.length === 1 && paragraphNode.children[0].type === 'html') {
-            const htmlNode = paragraphNode.children[0] as Html;
-            hasDemo = htmlNode.value.includes('<Types') && !htmlNode.value.includes('.Title');
-          } else if (
-            paragraphNode.children.length >= 2 &&
-            paragraphNode.children[0].type === 'html' &&
-            paragraphNode.children[paragraphNode.children.length - 1].type === 'html'
-          ) {
-            const openingTag = paragraphNode.children[0] as Html;
-            const closingTag = paragraphNode.children[paragraphNode.children.length - 1] as Html;
-
-            if (
-              openingTag.value.includes('<Types') &&
-              !openingTag.value.includes('.Title') &&
-              closingTag.value.includes('</Types')
-            ) {
-              hasDemo = true;
-            }
-          } else {
-            hasDemo = paragraphNode.children.some((child) => {
-              return (
-                child.type === 'html' &&
-                child.value.includes('<Types') &&
-                !child.value.includes('.Title')
-              );
-            });
-          }
-        }
-      }
+      const hasDemo = isDemoOrTypesNode(current);
 
       if (!hasDemo) {
         continue;

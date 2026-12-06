@@ -374,6 +374,23 @@ A versatile button component for interactive actions.
     );
   });
 
+  it('should extract description from prose that links to a demo', async () => {
+    const input = `# Button Component
+
+An interactive button; [See Demo](./demos/basic/) for examples.
+
+## Props`;
+
+    const processor = unified().use(remarkParse).use(remarkMdx).use(transformMarkdownMetadata);
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    const metadataJs = extractMetadataJs(tree);
+    expect(metadataJs).toContain('description: "An interactive button; See Demo for examples."');
+  });
+
   it('should not extract description from a paragraph after the next heading', async () => {
     const input = `# Button Component
 
