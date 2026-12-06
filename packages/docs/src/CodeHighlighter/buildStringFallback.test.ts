@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Element } from 'hast';
-import type { SourceEnhancer } from './types';
+import type { SourceComments, SourceEnhancer, SyncSourceEnhancerObject } from './types';
 import {
   createEnhanceCodeEmphasis,
   EMPHASIS_COMMENT_PREFIX,
@@ -90,16 +90,18 @@ describe('buildStringFallback', () => {
   });
 
   it('passes Code comments to enhancers without shifting their line numbers', () => {
-    const seenComments: Array<Parameters<SourceEnhancer>[1]> = [];
-    const commentAwareEnhancer: SourceEnhancer = (root, comments) => {
-      seenComments.push(comments);
-      root.data = {
-        ...root.data,
-        focusedLines: comments?.[2]?.includes('@focus') ? 1 : 0,
-      };
-      return root;
+    const seenComments: Array<SourceComments | undefined> = [];
+    const commentAwareEnhancer: SyncSourceEnhancerObject = {
+      sync: true,
+      enhance: (root, comments) => {
+        seenComments.push(comments);
+        root.data = {
+          ...root.data,
+          focusedLines: comments?.[2]?.includes('@focus') ? 1 : 0,
+        };
+        return root;
+      },
     };
-    commentAwareEnhancer.enhancerSync = true;
 
     const result = buildStringFallback(
       'const a = 1;\nconst b = 2;\nconst c = 3;',
@@ -115,16 +117,19 @@ describe('buildStringFallback', () => {
     expect(result).toMatchObject({ totalLines: 3, focusedLines: 1, collapsible: false });
   });
 
-  it('bails to undefined when an enhancer is async (cannot resolve synchronously at prep time)', () => {
-    const asyncEnhancer: SourceEnhancer = async (root) => root;
-    asyncEnhancer.enhancerSync = true;
+  it('bails to undefined when a sync enhancer returns a promise anyway (cannot resolve synchronously at prep time)', () => {
+    const asyncEnhancer: SyncSourceEnhancerObject = {
+      sync: true,
+      // @ts-expect-error a sync enhancer can't return a promise; the fallback still guards against one
+      enhance: async (root) => root,
+    };
 
     const result = buildStringFallback('const a = 1;', undefined, 'test.ts', [asyncEnhancer]);
 
     expect(result).toBeUndefined();
   });
 
-  describe('enhancers not marked enhancerSync', () => {
+  describe("enhancers that aren't sync", () => {
     const source = Array.from({ length: 30 }, (_, index) => `const line${index} = ${index};`).join(
       '\n',
     );
@@ -135,10 +140,10 @@ describe('buildStringFallback', () => {
       let loaded = false;
       const enhancer: SourceEnhancer = (root, comments, fileName) => {
         if (loaded) {
-          return emphasis(root, comments, fileName);
+          return emphasis.enhance(root, comments, fileName);
         }
         loaded = true;
-        return Promise.resolve(emphasis(root, comments, fileName));
+        return Promise.resolve(emphasis.enhance(root, comments, fileName));
       };
       return enhancer;
     }
@@ -152,7 +157,17 @@ describe('buildStringFallback', () => {
       expect(afterLoading).toEqual(beforeLoading);
     });
 
-    it('still runs the enhancers marked enhancerSync around it', () => {
+    it('skips an enhancer written as an object without sync', () => {
+      const emphasis = createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 });
+
+      const result = buildStringFallback(source, undefined, 'test.ts', [
+        { name: 'emphasis', enhance: emphasis.enhance },
+      ]);
+
+      expect(result).toBeUndefined();
+    });
+
+    it('still runs the sync enhancers around it', () => {
       const result = buildStringFallback(source, undefined, 'test.ts', [
         createLoadOnDemandEnhancer(),
         createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 }),

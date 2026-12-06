@@ -285,8 +285,10 @@ describe('CodeHighlighter hydration', () => {
     });
 
     it('never runs the lazy enhancer on the client', async () => {
-      const lazyEnhancer = vi.fn(enhanceCodeEmphasisLazy);
-      Object.assign(lazyEnhancer, { enhancerName: enhanceCodeEmphasisLazy.enhancerName });
+      const lazyEnhancer = {
+        ...enhanceCodeEmphasisLazy,
+        enhance: vi.fn(enhanceCodeEmphasisLazy.enhance),
+      };
 
       const result = await serveThenHydrate(
         await createInlinePage({
@@ -297,7 +299,7 @@ describe('CodeHighlighter hydration', () => {
       );
 
       expect(result.hydrationErrors).toEqual([]);
-      expect(lazyEnhancer).not.toHaveBeenCalled();
+      expect(lazyEnhancer.enhance).not.toHaveBeenCalled();
       result.unmount();
     });
   });

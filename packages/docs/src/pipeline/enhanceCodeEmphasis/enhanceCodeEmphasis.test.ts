@@ -8,7 +8,7 @@ import {
   EMPHASIS_COMMENT_PREFIX,
 } from './enhanceCodeEmphasis';
 import { parseImportsAndComments } from '../loaderUtils/parseImportsAndComments';
-import type { HastRoot, ParseSource, SourceEnhancer } from '../../CodeHighlighter/types';
+import type { HastRoot, ParseSource, SyncSourceEnhancerObject } from '../../CodeHighlighter/types';
 
 /**
  * Test helper to parse code, enhance it, and return HTML via rehype-stringify.
@@ -17,7 +17,7 @@ async function testEmphasis(
   code: string,
   parseSource: ParseSource,
   fileName = 'test.tsx',
-  enhancer: SourceEnhancer = enhanceCodeEmphasis,
+  enhancer: SyncSourceEnhancerObject = enhanceCodeEmphasis,
 ): Promise<string> {
   // Extract comments from the code using parseImportsAndComments
   // This also returns code with comments removed
@@ -36,7 +36,7 @@ async function testEmphasis(
 
   // Parse the code with comments removed, then enhance
   const root = await parseSource(codeWithoutComments ?? code, fileName);
-  const enhanced = enhancer(root, comments, fileName) as HastRoot;
+  const enhanced = enhancer.enhance(root, comments, fileName);
 
   // Convert to HTML using rehype-stringify
   const html = unified().use(rehypeStringify).stringify(enhanced);
@@ -51,7 +51,7 @@ async function testEmphasis(
 async function enhanceToRoot(
   code: string,
   parseSource: ParseSource,
-  enhancer: SourceEnhancer,
+  enhancer: SyncSourceEnhancerObject,
   fileName = 'test.tsx',
 ): Promise<HastRoot> {
   const { comments: parsedComments, code: codeWithoutComments } = parseImportsAndComments(
@@ -67,7 +67,7 @@ async function enhanceToRoot(
   const comments = parsedComments ?? {};
 
   const root = await parseSource(codeWithoutComments ?? code, fileName);
-  return enhancer(root, comments, fileName) as HastRoot;
+  return enhancer.enhance(root, comments, fileName);
 }
 
 describe('enhanceCodeEmphasis', () => {
@@ -83,10 +83,13 @@ describe('enhanceCodeEmphasis', () => {
     });
   });
 
-  describe('enhancerSync', () => {
-    it('marks the enhancer synchronous, so it runs in the server render and hydration', () => {
-      expect(enhanceCodeEmphasis.enhancerSync).toBe(true);
-      expect(createEnhanceCodeEmphasis({ focusFramesMaxSize: 6 }).enhancerSync).toBe(true);
+  describe('the enhancer object', () => {
+    it('is a sync enhancer named enhanceCodeEmphasis, so it runs in the server render and hydration', () => {
+      expect(enhanceCodeEmphasis).toMatchObject({ name: 'enhanceCodeEmphasis', sync: true });
+      expect(createEnhanceCodeEmphasis({ focusFramesMaxSize: 6 })).toMatchObject({
+        name: 'enhanceCodeEmphasis',
+        sync: true,
+      });
     });
   });
 
@@ -478,7 +481,7 @@ const e = 5; // @highlight`,
       };
 
       const comments = { 1: ['@highlight-text "b=c"'] };
-      const result = enhanceCodeEmphasis(root, comments, 'test.tsx') as HastRoot;
+      const result = enhanceCodeEmphasis.enhance(root, comments, 'test.tsx');
       const html = unified().use(rehypeStringify).stringify(result);
 
       expect(html).toContain('data-hl-part="start"');
@@ -605,7 +608,9 @@ const e = 5; // @highlight`,
       const enhancer = createEnhanceCodeEmphasis({ strictHighlightText: true });
       const comments = { 1: ['@highlight-text "b=c"'] };
 
-      expect(() => enhancer(root, comments, 'test.tsx')).toThrow('straddles an element boundary');
+      expect(() => enhancer.enhance(root, comments, 'test.tsx')).toThrow(
+        'straddles an element boundary',
+      );
     });
   });
 
@@ -1045,7 +1050,7 @@ const b = 2;`,
 
       // Parse the code WITH comments still present, then enhance
       const root = await parseSourceFn(code, fileName);
-      const enhanced = enhanceCodeEmphasis(root, comments, fileName) as HastRoot;
+      const enhanced = enhanceCodeEmphasis.enhance(root, comments, fileName);
 
       // Convert to HTML using rehype-stringify
       const html = unified().use(rehypeStringify).stringify(enhanced);

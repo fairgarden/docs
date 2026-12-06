@@ -1,7 +1,8 @@
 import type { HastRoot, SourceComments, SourceEnhancer } from '../../CodeHighlighter/types';
+import { callEnhancer, getEnhancerName } from '../loadIsomorphicCodeVariant/runSourceEnhancers';
 
-// Must stay light: only types are imported, so building a lazy enhancer never pulls
-// in the enhancer it defers.
+// Must stay light: besides types, it imports only the small enhancer helpers, so
+// building a lazy enhancer never pulls in the enhancer it defers.
 
 /**
  * Loads the enhancer a lazy enhancer defers: the enhancer itself, or a module whose
@@ -9,9 +10,25 @@ import type { HastRoot, SourceComments, SourceEnhancer } from '../../CodeHighlig
  */
 export type LoadSourceEnhancer = () => Promise<SourceEnhancer | { default: SourceEnhancer }>;
 
-/** A source enhancer built by {@link createLazySourceEnhancer}. */
-export type LazySourceEnhancer = SourceEnhancer & {
-  enhancerName: string;
+/**
+ * A source enhancer built by {@link createLazySourceEnhancer}. It isn't `sync`, since
+ * whether it returns a promise depends on whether it has loaded yet.
+ */
+export interface LazySourceEnhancer {
+  /**
+   * The name of the enhancer it loads, carried from the start, so a tree that
+   * enhancer already ran on skips it without loading anything.
+   */
+  name: string;
+  /**
+   * Runs the loaded enhancer: synchronously once it has loaded, and through a promise
+   * that loads it first before that.
+   */
+  enhance: (
+    root: HastRoot,
+    comments: SourceComments | undefined,
+    fileName: string,
+  ) => HastRoot | Promise<HastRoot>;
   /**
    * Loads the enhancer now, so later calls run synchronously, for instance when a
    * block becomes editable. Optional: the first call loads it anyway.
@@ -19,7 +36,7 @@ export type LazySourceEnhancer = SourceEnhancer & {
   preload: () => Promise<void>;
   /** Forgets the loaded enhancer, so the next call loads it again. Intended for tests. */
   reset: () => void;
-};
+}
 
 /**
  * Builds a source enhancer that loads its implementation on demand, keeping it out
@@ -31,15 +48,14 @@ export type LazySourceEnhancer = SourceEnhancer & {
  * the loaded enhancer synchronously, so re-enhancing (e.g. while editing) doesn't
  * flash. A failed load is retried on the next call.
  *
- * `enhancerName` must be the `enhancerName` of the enhancer `load` resolves to. The
- * lazy enhancer carries it from the start, so a tree the enhancer already ran on (at
- * build time or on the server) skips it without loading anything and is never
- * enhanced twice, and a tree it runs on records it in `appliedEnhancers`.
+ * `name` must be the `name` of the enhancer `load` resolves to. The lazy enhancer
+ * carries it from the start, so a tree the enhancer already ran on (at build time or
+ * on the server) skips it without loading anything and is never enhanced twice, and
+ * a tree it runs on records it in `appliedEnhancers`.
  *
- * Because it can return a promise, it isn't marked `enhancerSync`: `useCode` never
- * runs it while server rendering or hydrating, only right after, so whether the
- * server or the browser has loaded it can't make the hydrated markup differ from
- * the server HTML.
+ * Because it can return a promise, it isn't `sync`: `useCode` never runs it while
+ * server rendering or hydrating, only right after, so whether the server or the
+ * browser has loaded it can't make the hydrated markup differ from the server HTML.
  *
  * @example
  * ```ts
@@ -50,12 +66,12 @@ export type LazySourceEnhancer = SourceEnhancer & {
  * ```
  */
 export function createLazySourceEnhancer(
-  enhancerName: string,
+  name: string,
   load: LoadSourceEnhancer,
 ): LazySourceEnhancer {
-  if (typeof enhancerName !== 'string' || enhancerName === '') {
+  if (typeof name !== 'string' || name === '') {
     throw new Error(
-      'createLazySourceEnhancer needs an enhancerName: the name of the enhancer it loads, so trees that enhancer already ran on skip it.',
+      'createLazySourceEnhancer needs a name: the name of the enhancer it loads, so trees that enhancer already ran on skip it.',
     );
   }
 
@@ -73,14 +89,14 @@ export function createLazySourceEnhancer(
       loading = (async () => {
         try {
           const result = await load();
-          const enhancer = typeof result === 'function' ? result : result.default;
-          if (
-            process.env.NODE_ENV !== 'production' &&
-            enhancer.enhancerName &&
-            enhancer.enhancerName !== enhancerName
-          ) {
+          // The enhancer itself (a function, or an object with `enhance`), or a module
+          // whose default export is the enhancer.
+          const enhancer =
+            typeof result === 'function' || 'enhance' in result ? result : result.default;
+          const loadedName = getEnhancerName(enhancer);
+          if (process.env.NODE_ENV !== 'production' && loadedName && loadedName !== name) {
             console.warn(
-              `createLazySourceEnhancer: "${enhancerName}" loaded an enhancer named "${enhancer.enhancerName}". Use the loaded enhancer's name, so trees it already ran on skip the lazy one.`,
+              `createLazySourceEnhancer: "${name}" loaded an enhancer named "${loadedName}". Use the loaded enhancer's name, so trees it already ran on skip the lazy one.`,
             );
           }
           if (loadGeneration === generation) {
@@ -102,8 +118,8 @@ export function createLazySourceEnhancer(
     comments: SourceComments | undefined,
     fileName: string,
   ): Promise<HastRoot> {
-    const enhance = await loadOnce();
-    return enhance(root, comments, fileName);
+    const enhancer = await loadOnce();
+    return callEnhancer(enhancer, root, comments, fileName);
   }
 
   function enhanceLazily(
@@ -112,7 +128,7 @@ export function createLazySourceEnhancer(
     fileName: string,
   ): HastRoot | Promise<HastRoot> {
     if (loaded) {
-      return loaded(root, comments, fileName);
+      return callEnhancer(loaded, root, comments, fileName);
     }
     return enhanceOnceLoaded(root, comments, fileName);
   }
@@ -127,5 +143,5 @@ export function createLazySourceEnhancer(
     loading = undefined;
   }
 
-  return Object.assign(enhanceLazily, { enhancerName, preload, reset });
+  return { name, enhance: enhanceLazily, preload, reset };
 }

@@ -433,49 +433,103 @@ export type SourceTransformers = Array<SourceTransformer>;
 export type SourceComments = Record<number, string[]>;
 
 /**
- * Function that enhances a HAST root node, optionally using source comments for context.
- * Enhancers run after parsing and before transforms are computed.
+ * Enhances a parsed HAST root, optionally using the comments extracted from its
+ * source. Enhancers run after parsing and before transforms are computed.
+ *
+ * Write an enhancer as a plain function, or as an object when it needs a `name` or
+ * runs while server rendering and hydrating (`sync`).
+ */
+export type SourceEnhancer =
+  | SourceEnhancerFunction
+  | SourceEnhancerObject
+  | SyncSourceEnhancerObject;
+
+/**
+ * Source enhancers, run in order after parsing, each on the output of the one before.
+ */
+export type SourceEnhancers = Array<SourceEnhancer>;
+
+/**
+ * A source enhancer written as a plain function. It returns the enhanced root (it can
+ * be the same object, mutated), or a promise of it. While server rendering and
+ * hydrating, `useCode` never runs it: it runs right after hydration.
  *
  * @param root - The HAST root node to enhance
  * @param comments - Comments extracted from the source code, keyed by line number
  * @param fileName - The name of the file being processed
- * @returns The enhanced HAST root node (can be the same object, mutated)
  */
-export interface SourceEnhancer {
+export interface SourceEnhancerFunction {
   (
     root: HastRoot,
     comments: SourceComments | undefined,
     fileName: string,
   ): HastRoot | Promise<HastRoot>;
   /**
-   * Stable identifier for this enhancer. When set, the enhancer is recorded on
-   * the HAST root as `data.appliedEnhancers` after it runs, and subsequent
-   * passes (e.g. on the client after a server-side run) skip it instead of
-   * re-applying. Anonymous enhancers always run.
+   * Records the enhancer on the trees it enhances, as `name` does for an enhancer
+   * written as an object.
+   *
+   * @deprecated Write the enhancer as an object with a `name`.
    */
   enhancerName?: string;
-  /**
-   * Declares that the enhancer never returns a promise, and produces the same output
-   * on the server and in the browser for the same input: it doesn't depend on
-   * browser-only state, timing or lazily loaded code. Options or state that are the
-   * same on both sides are fine, as with `createEnhanceCodeEmphasis` options, or
-   * component state captured in a closure.
-   *
-   * - Passed to `useCode` or a provider, a marked enhancer runs during the server
-   *   render and the hydration, so its output is in the server HTML. An unmarked one
-   *   the tree hasn't recorded runs right after hydration, so an enhancer that can
-   *   return a promise, like one that loads on demand, can never make the hydrated
-   *   markup differ from the server HTML.
-   * - Passed to `CodeHighlighter`'s `sourceEnhancers`, it runs in the server loader,
-   *   marked or not. The loading fallback applies only the marked ones.
-   */
-  enhancerSync?: boolean;
 }
 
 /**
- * Array of source enhancer functions that run in order after parsing.
+ * A source enhancer written as an object, to give it a `name`. It may return a
+ * promise, so `useCode` runs it right after hydration, never while server rendering
+ * or hydrating. An enhancer that meets the criteria can be `sync` instead
+ * ({@link SyncSourceEnhancerObject}).
  */
-export type SourceEnhancers = Array<SourceEnhancer>;
+export interface SourceEnhancerObject {
+  /**
+   * Stable identifier. The enhancer records it on the HAST root it enhances, as
+   * `data.appliedEnhancers`, and later passes skip it instead of running it again,
+   * so an enhancer the server already ran never runs again on the client. Unnamed
+   * enhancers always run.
+   */
+  name?: string;
+  /** Not `sync`: see {@link SyncSourceEnhancerObject}. */
+  sync?: false;
+  /**
+   * Enhances the tree. Returns the enhanced root (it can be the same object,
+   * mutated), or a promise of it.
+   */
+  enhance: (
+    root: HastRoot,
+    comments: SourceComments | undefined,
+    fileName: string,
+  ) => HastRoot | Promise<HastRoot>;
+}
+
+/**
+ * A source enhancer that `useCode` can run while server rendering and hydrating, so
+ * its output is in the server HTML.
+ *
+ * Mark an enhancer `sync` only when it never returns a promise, and produces the same
+ * output on the server and in the browser for the same input: it doesn't depend on
+ * browser-only state, timing or lazily loaded code. Options or state that are the
+ * same on both sides are fine, as with `createEnhanceCodeEmphasis` options, or
+ * component state captured in a closure. TypeScript checks the first part: `enhance`
+ * can't return a promise.
+ *
+ * - Passed to `useCode` or a provider, it runs during the server render and the
+ *   hydration, unless an enhancer before it isn't `sync`: that one and every one
+ *   after it run right after hydration.
+ * - Passed to `CodeHighlighter`'s `sourceEnhancers`, it runs in the server loader
+ *   like any enhancer, and also shapes the loading fallback, which skips the
+ *   enhancers that aren't `sync`.
+ */
+export interface SyncSourceEnhancerObject {
+  /**
+   * Stable identifier. The enhancer records it on the HAST root it enhances, as
+   * `data.appliedEnhancers`, and later passes skip it instead of running it again,
+   * so an enhancer the server already ran never runs again on the client. Unnamed
+   * enhancers always run.
+   */
+  name?: string;
+  sync: true;
+  /** Enhances the tree. Returns the enhanced root (it can be the same object, mutated). */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
+}
 
 /**
  * Options for controlling file loading behavior

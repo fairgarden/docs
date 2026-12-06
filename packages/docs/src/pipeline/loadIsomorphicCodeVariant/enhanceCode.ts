@@ -1,5 +1,6 @@
 import type { Root as HastRoot } from 'hast';
 import type { Code, SourceEnhancers, HastRoot as TypedHastRoot } from '../../CodeHighlighter/types';
+import { callEnhancer } from './runSourceEnhancers';
 
 /**
  * Helper to check if a source is a HAST root (already parsed)
@@ -32,7 +33,7 @@ export async function enhanceCode(code: Code, sourceEnhancers: SourceEnhancers):
   ): Promise<TypedHastRoot> {
     return sourceEnhancers.reduce(async (accPromise, enhancer) => {
       const acc = await accPromise;
-      return enhancer(acc, comments, fileName);
+      return callEnhancer(enhancer, acc, comments, fileName);
     }, Promise.resolve(source));
   }
 

@@ -281,15 +281,3 @@ type UseCodeResult<T extends {} = {}> = {
   userProps: UserProps<T>;
 };
 ```
-
-## External Types
-
-### SourceEnhancer
-
-```typescript
-type SourceEnhancer = (
-  root: { data?: unknown | undefined },
-  comments: {} | undefined,
-  fileName: string,
-) => { data?: unknown | undefined } | Promise;
-```

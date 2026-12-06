@@ -15,45 +15,26 @@ shares that cache. Until it has loaded, a call returns a promise. After, it runs
 the loaded enhancer synchronously, so re-enhancing (e.g. while editing) doesn't
 flash. A failed load is retried on the next call.
 
-`enhancerName` must be the `enhancerName` of the enhancer `load` resolves to. The
-lazy enhancer carries it from the start, so a tree the enhancer already ran on (at
-build time or on the server) skips it without loading anything and is never
-enhanced twice, and a tree it runs on records it in `appliedEnhancers`.
+`name` must be the `name` of the enhancer `load` resolves to. The lazy enhancer
+carries it from the start, so a tree the enhancer already ran on (at build time or
+on the server) skips it without loading anything and is never enhanced twice, and
+a tree it runs on records it in `appliedEnhancers`.
 
-Because it can return a promise, it isn't marked `enhancerSync`: `useCode` never
-runs it while server rendering or hydrating, only right after, so whether the
-server or the browser has loaded it can't make the hydrated markup differ from
-the server HTML.
+Because it can return a promise, it isn't `sync`: `useCode` never runs it while
+server rendering or hydrating, only right after, so whether the server or the
+browser has loaded it can't make the hydrated markup differ from the server HTML.
 
 **Parameters:**
 
-| Parameter    | Type                 | Default | Description |
-| :----------- | :------------------- | :------ | :---------- |
-| enhancerName | `string`             | -       | -           |
-| load         | `LoadSourceEnhancer` | -       | -           |
+| Parameter | Type                 | Default | Description |
+| :-------- | :------------------- | :------ | :---------- |
+| name      | `string`             | -       | -           |
+| load      | `LoadSourceEnhancer` | -       | -           |
 
 **Return Value:**
 
 ```tsx
 type ReturnValue = LazySourceEnhancer;
-```
-
-### LazySourceEnhancer
-
-A source enhancer built by [`createLazySourceEnhancer`](#createlazysourceenhancer).
-
-**Parameters:**
-
-| Parameter | Type                          | Default | Description |
-| :-------- | :---------------------------- | :------ | :---------- |
-| root      | `HastRoot`                    | -       | -           |
-| comments  | `SourceComments \| undefined` | -       | -           |
-| fileName  | `string`                      | -       | -           |
-
-**Return Value:**
-
-```tsx
-type ReturnValue = HastRoot | Promise<HastRoot>;
 ```
 
 ### LoadSourceEnhancer
@@ -65,4 +46,37 @@ default export is the enhancer.
 
 ```tsx
 type ReturnValue = Promise<SourceEnhancer | { default: SourceEnhancer }>;
+```
+
+## Additional Types
+
+### LazySourceEnhancer
+
+A source enhancer built by [`createLazySourceEnhancer`](#createlazysourceenhancer). It isn't `sync`, since
+whether it returns a promise depends on whether it has loaded yet.
+
+```typescript
+type LazySourceEnhancer = {
+  /**
+   * The name of the enhancer it loads, carried from the start, so a tree that
+   * enhancer already ran on skips it without loading anything.
+   */
+  name: string;
+  /**
+   * Runs the loaded enhancer: synchronously once it has loaded, and through a promise
+   * that loads it first before that.
+   */
+  enhance: (
+    root: HastRoot,
+    comments: SourceComments | undefined,
+    fileName: string,
+  ) => HastRoot | Promise<HastRoot>;
+  /**
+   * Loads the enhancer now, so later calls run synchronously, for instance when a
+   * block becomes editable. Optional: the first call loads it anyway.
+   */
+  preload: () => Promise<void>;
+  /** Forgets the loaded enhancer, so the next call loads it again. Intended for tests. */
+  reset: () => void;
+};
 ```

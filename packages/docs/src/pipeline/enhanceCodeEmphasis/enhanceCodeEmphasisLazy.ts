@@ -4,7 +4,7 @@ import { createLazySourceEnhancer } from '../createLazySourceEnhancer/createLazy
 // range / indent logic); this wrapper keeps it out of the initial bundle and
 // dynamic-imports it only when a block actually enhances client-side. A
 // precomputed block's HAST already carries the emphasis (recorded under the
-// same `enhancerName`), so `shouldSkipEnhancer` skips this wrapper without ever
+// same `name`), so `shouldSkipEnhancer` skips this wrapper without ever
 // importing the chunk. `CodeProviderLazy` uses this; the eager `CodeProvider`
 // uses the bundled `enhanceCodeEmphasis` directly so its zero-fetch invariant
 // holds.
@@ -12,7 +12,7 @@ import { createLazySourceEnhancer } from '../createLazySourceEnhancer/createLazy
 // Must stay light: the heavy module is reached exclusively through the dynamic
 // `import()` below, and `createLazySourceEnhancer` imports only types.
 
-// Stable name — MUST match `enhanceCodeEmphasis.enhancerName` so a precomputed
+// Stable name — MUST match `enhanceCodeEmphasis.name` so a precomputed
 // HAST that recorded the eager enhancer is correctly skipped by this wrapper
 // (and vice versa). Hardcoded rather than imported to avoid pulling the chunk.
 const ENHANCE_CODE_EMPHASIS_NAME = 'enhanceCodeEmphasis';
@@ -22,11 +22,11 @@ const ENHANCE_CODE_EMPHASIS_NAME = 'enhanceCodeEmphasis';
  * (client highlight or live edit). Runs synchronously once the chunk is warm so
  * live-edit re-enhancement does not flash; returns a promise on the first cold
  * call (the existing async-enhancer path handles it). Carries the same
- * `enhancerName` so precomputed HAST skips it without loading anything.
+ * `name` so precomputed HAST skips it without loading anything.
  *
  * Built with `createLazySourceEnhancer`: whether a call returns synchronously
  * depends on whether this process has loaded the chunk yet, which the server and
- * the browser decide independently, so it isn't marked `enhancerSync`. `useCode`
+ * the browser decide independently, so it isn't `sync`. `useCode`
  * therefore never runs it while server rendering or hydrating, only right after,
  * so it can't make the hydrated markup differ from the server HTML.
  */

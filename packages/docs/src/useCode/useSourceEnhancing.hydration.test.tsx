@@ -228,9 +228,11 @@ describe('useSourceEnhancing', () => {
     });
 
     it('never runs the enhancer for a source that already recorded it', async () => {
-      const lazyEnhancer = vi.fn(enhanceCodeEmphasisLazy);
-      Object.assign(lazyEnhancer, { enhancerName: enhanceCodeEmphasisLazy.enhancerName });
-      const enhancedOnServer = await enhanceCodeEmphasis(parseButton(), comments, 'Button.tsx');
+      const lazyEnhancer = {
+        ...enhanceCodeEmphasisLazy,
+        enhance: vi.fn(enhanceCodeEmphasisLazy.enhance),
+      };
+      const enhancedOnServer = enhanceCodeEmphasis.enhance(parseButton(), comments, 'Button.tsx');
       enhancedOnServer.data = {
         ...enhancedOnServer.data,
         appliedEnhancers: ['enhanceCodeEmphasis'],
@@ -250,7 +252,7 @@ describe('useSourceEnhancing', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.serverFrameTypes).toEqual(enhancedFrames);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
-      expect(lazyEnhancer).not.toHaveBeenCalled();
+      expect(lazyEnhancer.enhance).not.toHaveBeenCalled();
       result.unmount();
     });
   });
@@ -309,28 +311,28 @@ describe('useSourceEnhancing', () => {
     });
   });
 
-  describe('hydration with an unmarked enhancer that loads on demand', () => {
+  describe("hydration with a hand-built enhancer that loads on demand and isn't sync", () => {
     // Returns synchronously once "loaded" and a promise before, like a hand-built
-    // lazy enhancer, without any marker. Each side loads it independently.
+    // lazy enhancer, without `sync`. Each side loads it independently.
     let loaded = false;
-    const emphasisOnDemand: SourceEnhancer = (root, commentsOnLine, fileName) => {
-      if (loaded) {
-        return enhanceCodeEmphasis(root, commentsOnLine, fileName);
-      }
-      return Promise.resolve().then(() => {
-        loaded = true;
-        return enhanceCodeEmphasis(root, commentsOnLine, fileName);
-      });
-    };
-    const onDemandEnhancer: LazySourceEnhancer = Object.assign(emphasisOnDemand, {
-      enhancerName: 'emphasisOnDemand',
+    const onDemandEnhancer: LazySourceEnhancer = {
+      name: 'emphasisOnDemand',
+      enhance: (root, commentsOnLine, fileName) => {
+        if (loaded) {
+          return enhanceCodeEmphasis.enhance(root, commentsOnLine, fileName);
+        }
+        return Promise.resolve().then(() => {
+          loaded = true;
+          return enhanceCodeEmphasis.enhance(root, commentsOnLine, fileName);
+        });
+      },
       preload: async () => {
         loaded = true;
       },
       reset: () => {
         loaded = false;
       },
-    });
+    };
     const createOnDemandBlock = (onRender?: (frameTypes: FrameTypes) => void) => (
       <EnhancedFrames
         source={parseButton()}
@@ -376,7 +378,7 @@ describe('useSourceEnhancing', () => {
     }
 
     const enhancedOnServer = () => {
-      const root = enhanceCodeEmphasis(parseButton(), comments, 'Button.tsx') as HastRoot;
+      const root = enhanceCodeEmphasis.enhance(parseButton(), comments, 'Button.tsx');
       root.data = { ...root.data, appliedEnhancers: ['enhanceCodeEmphasis'] };
       return root;
     };
@@ -413,8 +415,9 @@ describe('useSourceEnhancing', () => {
   });
 
   describe('rendering outside hydration', () => {
-    it('runs an enhancer not marked enhancerSync right after hydration, not in the server render', async () => {
-      const custom: SourceEnhancer = (root) => enhanceCodeEmphasis(root, comments, 'Button.tsx');
+    it('runs a plain function right after hydration, not in the server render', async () => {
+      const custom: SourceEnhancer = (root) =>
+        enhanceCodeEmphasis.enhance(root, comments, 'Button.tsx');
 
       const result = await serveThenHydrate(
         (onRender) => (
@@ -429,9 +432,50 @@ describe('useSourceEnhancing', () => {
       result.unmount();
     });
 
-    it('runs an enhancer marked enhancerSync in the server render', () => {
-      const custom: SourceEnhancer = (root) => enhanceCodeEmphasis(root, comments, 'Button.tsx');
-      custom.enhancerSync = true;
+    it('runs an object without sync right after hydration, not in the server render', async () => {
+      const custom: SourceEnhancer = {
+        name: 'custom',
+        enhance: (root) => enhanceCodeEmphasis.enhance(root, comments, 'Button.tsx'),
+      };
+
+      const result = await serveThenHydrate(
+        (onRender) => (
+          <EnhancedFrames source={parseButton()} sourceEnhancers={[custom]} onRender={onRender} />
+        ),
+        { server: 'loaded', client: 'loaded' },
+      );
+
+      expect(result.hydrationErrors).toEqual([]);
+      expect(result.serverFrameTypes).toEqual(plainFrames);
+      expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
+      result.unmount();
+    });
+
+    it('holds back a sync enhancer that comes after one that is not sync', async () => {
+      const notSync: SourceEnhancer = (root) => root;
+
+      const result = await serveThenHydrate(
+        (onRender) => (
+          <EnhancedFrames
+            source={parseButton()}
+            sourceEnhancers={[notSync, enhanceCodeEmphasis]}
+            onRender={onRender}
+          />
+        ),
+        { server: 'loaded', client: 'loaded' },
+      );
+
+      expect(result.hydrationErrors).toEqual([]);
+      expect(result.serverFrameTypes).toEqual(plainFrames);
+      expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
+      result.unmount();
+    });
+
+    it('runs a sync object in the server render', () => {
+      const custom: SourceEnhancer = {
+        sync: true,
+        enhance: (root) => enhanceCodeEmphasis.enhance(root, comments, 'Button.tsx'),
+      };
 
       const container = document.createElement('div');
       container.innerHTML = toServerHtml(

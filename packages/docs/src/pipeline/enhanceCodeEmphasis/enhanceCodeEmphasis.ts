@@ -1,5 +1,9 @@
 import type { Element, ElementContent } from 'hast';
-import type { HastRoot, SourceComments, SourceEnhancer } from '../../CodeHighlighter/types';
+import type {
+  HastRoot,
+  SourceComments,
+  SyncSourceEnhancerObject,
+} from '../../CodeHighlighter/types';
 import { getHastTextContent } from '../loadServerTypes/hastTypeUtils';
 import type {
   EmphasisMeta,
@@ -1488,7 +1492,7 @@ function reconcileLineAndFrameEmphasis(
  * Highlighted frames also receive `data-frame-indent` with the shared indent level.
  *
  * @param options - Optional configuration for padding frames
- * @returns A `SourceEnhancer` function
+ * @returns A `sync` source enhancer named `enhanceCodeEmphasis`
  *
  * @example
  * ```ts
@@ -1499,11 +1503,8 @@ function reconcileLineAndFrameEmphasis(
  */
 export function createEnhanceCodeEmphasis(
   options: EnhanceCodeEmphasisOptions = {},
-): SourceEnhancer {
-  const enhancer: SourceEnhancer = (
-    root: HastRoot,
-    comments: SourceComments | undefined,
-  ): HastRoot => {
+): SyncSourceEnhancerObject {
+  const enhance = (root: HastRoot, comments: SourceComments | undefined): HastRoot => {
     // Helper: mark root as collapsible when hidden and visible emphasis frames coexist
     function markCollapsible(frameRanges: FrameRange[]) {
       let hasHidden = false;
@@ -1634,12 +1635,14 @@ export function createEnhanceCodeEmphasis(
 
     return root;
   };
-  enhancer.enhancerName = 'enhanceCodeEmphasis';
-  // Never returns a promise, and gives the same output on the server and in the
-  // browser (its options are the same on both), so `useCode` can run it while server
-  // rendering and hydrating.
-  enhancer.enhancerSync = true;
-  return enhancer;
+  return {
+    name: 'enhanceCodeEmphasis',
+    // Never returns a promise, and gives the same output on the server and in the
+    // browser (its options are the same on both), so `useCode` can run it while server
+    // rendering and hydrating.
+    sync: true,
+    enhance,
+  };
 }
 
 /**
@@ -1653,4 +1656,4 @@ export function createEnhanceCodeEmphasis(
  * const enhancers = [enhanceCodeEmphasis];
  * ```
  */
-export const enhanceCodeEmphasis: SourceEnhancer = createEnhanceCodeEmphasis();
+export const enhanceCodeEmphasis: SyncSourceEnhancerObject = createEnhanceCodeEmphasis();

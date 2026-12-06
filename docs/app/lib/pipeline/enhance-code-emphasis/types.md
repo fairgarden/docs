@@ -24,29 +24,10 @@ Supports five patterns:
 
 **Return Value:**
 
-A `SourceEnhancer` function
+A `sync` source enhancer named `enhanceCodeEmphasis`
 
 ```tsx
-type ReturnValue = SourceEnhancer;
-```
-
-### enhanceCodeEmphasis
-
-Default source enhancer that adds emphasis to code lines based on `@highlight` comments.
-Uses no padding frames by default. Use `createEnhanceCodeEmphasis` for configurable padding.
-
-**Parameters:**
-
-| Parameter | Type                          | Default | Description |
-| :-------- | :---------------------------- | :------ | :---------- |
-| root      | `HastRoot`                    | -       | -           |
-| comments  | `SourceComments \| undefined` | -       | -           |
-| fileName  | `string`                      | -       | -           |
-
-**Return Value:**
-
-```tsx
-type ReturnValue = HastRoot | Promise<HastRoot>;
+type ReturnValue = SyncSourceEnhancerObject;
 ```
 
 ## Additional Types
@@ -90,6 +71,26 @@ type EmphasisMeta = {
    * Explicit overrides take precedence over propagated ones in regions.
    */
   propagatedOverride?: boolean;
+};
+```
+
+### enhanceCodeEmphasis
+
+Default source enhancer that adds emphasis to code lines based on `@highlight` comments.
+Uses no padding frames by default. Use `createEnhanceCodeEmphasis` for configurable padding.
+
+```typescript
+type enhanceCodeEmphasis = {
+  /**
+   * Stable identifier. The enhancer records it on the HAST root it enhances, as
+   * `data.appliedEnhancers`, and later passes skip it instead of running it again,
+   * so an enhancer the server already ran never runs again on the client. Unnamed
+   * enhancers always run.
+   */
+  name?: string;
+  sync: true;
+  /** Enhances the tree. Returns the enhanced root (it can be the same object, mutated). */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
 };
 ```
 
@@ -213,16 +214,4 @@ Example:
 
 ```typescript
 type PADDING_COMMENT_PREFIX = '@padding';
-```
-
-## External Types
-
-### SourceEnhancer
-
-```typescript
-type SourceEnhancer = (
-  root: { data?: unknown | undefined },
-  comments: {} | undefined,
-  fileName: string,
-) => { data?: unknown | undefined } | Promise;
 ```

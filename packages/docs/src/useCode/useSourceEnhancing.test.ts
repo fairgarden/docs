@@ -4,7 +4,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type { Root as HastRoot } from 'hast';
-import type { SourceEnhancer, SourceComments } from '../CodeHighlighter/types';
+import type {
+  SourceEnhancer,
+  SourceEnhancerFunction,
+  SourceComments,
+} from '../CodeHighlighter/types';
 import { useSourceEnhancing } from './useSourceEnhancing';
 
 function makeHast(value: string): HastRoot {
@@ -366,8 +370,10 @@ describe('useSourceEnhancing', () => {
 
     it('should run sync enhancers after async ones without re-running the sync ones', async () => {
       const source = makeHast('original');
-      const syncBefore = vi.fn<SourceEnhancer>(() => makeHast('sync-before'));
-      const syncAfter = vi.fn<SourceEnhancer>((root) => makeHast(`sync-after-${textOf(root)}`));
+      const syncBefore = vi.fn<SourceEnhancerFunction>(() => makeHast('sync-before'));
+      const syncAfter = vi.fn<SourceEnhancerFunction>((root) =>
+        makeHast(`sync-after-${textOf(root)}`),
+      );
 
       const asyncEnhancer: SourceEnhancer = async (root) => {
         await new Promise((resolve) => {
@@ -540,14 +546,89 @@ describe('useSourceEnhancing', () => {
     });
   });
 
+  describe('enhancers written as objects', () => {
+    it('applies a sync object during render', () => {
+      const source = makeHast('original');
+      const enhance = vi.fn((root: HastRoot) => makeHast(`object-${textOf(root)}`));
+      const enhancers: SourceEnhancer[] = [{ sync: true, enhance }];
+      const comments: SourceComments = { 1: ['@highlight'] };
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({ source, fileName: 'test.tsx', comments, sourceEnhancers: enhancers }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('object-original');
+      expect(enhance).toHaveBeenCalledWith(expect.anything(), comments, 'test.tsx');
+      expect(result.current.isEnhancing).toBe(false);
+    });
+
+    it('applies an object without sync during render when it returns synchronously, outside hydration', () => {
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        { enhance: (root) => makeHast(`object-${textOf(root)}`) },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('object-original');
+    });
+
+    it('applies an object whose enhance returns a promise in the background', async () => {
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        { enhance: async (root) => makeHast(`async-${textOf(root)}`) },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(result.current.isEnhancing).toBe(true);
+      await vi.waitFor(() => {
+        expect(textOf(result.current.enhancedSource)).toBe('async-original');
+      });
+      expect(result.current.isEnhancing).toBe(false);
+    });
+
+    it('chains functions and objects in order', () => {
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        (root) => makeHast(`function-${textOf(root)}`),
+        { sync: true, enhance: (root) => makeHast(`object-${textOf(root)}`) },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('object-function-original');
+    });
+  });
+
   describe('already applied enhancers', () => {
     function makeEnhancedHast(value: string, appliedEnhancers: string[]): HastRoot {
       return { ...makeHast(value), data: { appliedEnhancers } } as HastRoot;
     }
 
     function makeNamedEnhancer(name: string) {
-      const enhancer = vi.fn((root: HastRoot) => makeHast(`${name}-${textOf(root)}`));
-      return Object.assign(enhancer, { enhancerName: name });
+      return { name, enhance: vi.fn((root: HastRoot) => makeHast(`${name}-${textOf(root)}`)) };
     }
 
     it('skips an enhancer the source already recorded', () => {
@@ -564,7 +645,7 @@ describe('useSourceEnhancing', () => {
         }),
       );
 
-      expect(first).not.toHaveBeenCalled();
+      expect(first.enhance).not.toHaveBeenCalled();
       expect(textOf(result.current.enhancedSource)).toBe('second-original');
     });
 
@@ -584,8 +665,8 @@ describe('useSourceEnhancing', () => {
 
       expect(result.current.enhancedSource).toBe(source);
       expect(result.current.isEnhancing).toBe(false);
-      expect(first).not.toHaveBeenCalled();
-      expect(second).not.toHaveBeenCalled();
+      expect(first.enhance).not.toHaveBeenCalled();
+      expect(second.enhance).not.toHaveBeenCalled();
     });
 
     it('returns a hastJson source itself when every enhancer was already applied', () => {
@@ -602,7 +683,7 @@ describe('useSourceEnhancing', () => {
       );
 
       expect(result.current.enhancedSource).toBe(source);
-      expect(first).not.toHaveBeenCalled();
+      expect(first.enhance).not.toHaveBeenCalled();
     });
   });
 

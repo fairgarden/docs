@@ -123,9 +123,9 @@ HAST for every block in their subtree — see
 [Source Enhancers](../../hooks/use-code/page.mdx#source-enhancers) in the
 `useCode` docs for how enhancers work. To load a custom enhancer on demand, build
 it with [`createLazySourceEnhancer`](../../pipeline/create-lazy-source-enhancer/page.mdx).
-While the page hydrates, only enhancers marked `enhancerSync` run, such as the
-emphasis enhancer of `CodeProvider`. The others, including the lazy emphasis
-enhancer of `CodeProviderLazy`, run right after hydration.
+While the page hydrates, only `sync` enhancers run, such as the emphasis enhancer
+of `CodeProvider`. The others, including the lazy emphasis enhancer of
+`CodeProviderLazy`, run right after hydration.
 
 ## Types
 

@@ -3,6 +3,7 @@ import type { SourceComments, SourceEnhancers } from './types';
 import { buildRootFallback } from './fallbackFormat';
 import type { FallbackNode } from './fallbackFormat';
 import { parsePlainText } from '../pipeline/parseSource';
+import { isSyncEnhancer } from '../pipeline/loadIsomorphicCodeVariant/runSourceEnhancers';
 
 export interface StringFallbackResult {
   /** Compact, windowed fallback frames (text only — `.line` spans stripped). */
@@ -37,8 +38,8 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
  * Synchronous by design — it runs at fallback-prep time inside the (sync)
  * `prepareInitialSource`, which can be part of a server render that the browser
  * then hydrates (a `CodeHighlighter` rendered by a client component). So, like
- * `useCode` while hydrating, it runs only the enhancers marked `enhancerSync`, such
- * as `createEnhanceCodeEmphasis` enhancers, and skips the rest: one that loads on demand
+ * `useCode` while hydrating, it runs only the `sync` enhancers, such as
+ * `createEnhanceCodeEmphasis` enhancers, and skips the rest: one that loads on demand
  * could return synchronously on one side and a promise on the other, and prepare a
  * different fallback on each. With none to run, or when one returns a promise
  * anyway, it returns `undefined` so the caller falls back to the naive single-frame
@@ -50,7 +51,7 @@ export function buildStringFallback(
   fileName: string,
   sourceEnhancers: SourceEnhancers,
 ): StringFallbackResult | undefined {
-  const synchronousEnhancers = sourceEnhancers.filter((enhancer) => enhancer.enhancerSync);
+  const synchronousEnhancers = sourceEnhancers.filter(isSyncEnhancer);
   if (synchronousEnhancers.length === 0) {
     return undefined;
   }
@@ -58,7 +59,9 @@ export function buildStringFallback(
   let root: HastRoot = parsePlainText(source);
 
   for (const enhancer of synchronousEnhancers) {
-    const result = enhancer(root, comments, fileName);
+    // `sync` enhancers are typed to return a root, but guard against one that
+    // returns a promise anyway rather than block.
+    const result = enhancer.enhance(root, comments, fileName);
     if (isPromiseLike(result)) {
       return undefined;
     }

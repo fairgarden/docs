@@ -130,9 +130,10 @@ A module-level cache of a lazily loaded module that decides what a render output
 freshly started server but often warm in the browser, so only the first request hydrates against
 different markup. `enhanceCodeEmphasisLazy` was one: it runs synchronously only once its chunk
 has loaded. So, while server rendering and hydrating, `useSourceEnhancing` runs only enhancers
-marked `enhancerSync` (the `createEnhanceCodeEmphasis` ones), and every other enhancer the tree
-hasn't recorded runs right after hydration. The loading fallback (`buildStringFallback`) is built
-only from `CodeHighlighter`'s own `sourceEnhancers`, and applies only the `enhancerSync` ones.
+written as objects with `sync: true` (the `createEnhanceCodeEmphasis` ones), and every other
+enhancer the tree hasn't recorded runs right after hydration. The loading fallback
+(`buildStringFallback`) is built only from `CodeHighlighter`'s own `sourceEnhancers`, and applies
+only the `sync` ones.
 Server enhancement is explicit: `CodeHighlighter`'s `sourceEnhancers`. The
 docs layout gives `CodeProviderLazy` an eager emphasis enhancer, so bugs of this kind don't
 show up in the docs app unless a page renders under a default `CodeProviderLazy`, as the

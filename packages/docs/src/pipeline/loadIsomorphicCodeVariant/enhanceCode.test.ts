@@ -391,6 +391,49 @@ describe('enhanceCode', () => {
     });
   });
 
+  describe('enhancers written as objects', () => {
+    it('should apply the enhance function of an object enhancer', async () => {
+      const original = createHastRoot('original');
+      const enhanced = createHastRoot('enhanced');
+      const comments: SourceComments = { 1: ['@test'] };
+
+      const code: Code = {
+        Default: {
+          fileName: 'test.ts',
+          source: original,
+          comments,
+        },
+      };
+
+      const enhance = vi.fn().mockReturnValue(enhanced);
+      const result = await enhanceCode(code, [{ name: 'annotate', sync: true, enhance }]);
+
+      expect(enhance).toHaveBeenCalledWith(original, comments, 'test.ts');
+      expect((result.Default as { source: HastRoot }).source).toBe(enhanced);
+    });
+
+    it('should chain functions and objects in sequence', async () => {
+      const original = createHastRoot('original');
+      const firstResult = createHastRoot('first');
+      const secondResult = createHastRoot('second');
+
+      const code: Code = {
+        Default: {
+          fileName: 'test.ts',
+          source: original,
+        },
+      };
+
+      const firstEnhancer = vi.fn().mockReturnValue(firstResult);
+      const secondEnhance = vi.fn().mockResolvedValue(secondResult);
+
+      const result = await enhanceCode(code, [firstEnhancer, { enhance: secondEnhance }]);
+
+      expect(secondEnhance).toHaveBeenCalledWith(firstResult, undefined, 'test.ts');
+      expect((result.Default as { source: HastRoot }).source).toBe(secondResult);
+    });
+  });
+
   describe('async enhancers', () => {
     it('should support async enhancers', async () => {
       const original = createHastRoot('original');

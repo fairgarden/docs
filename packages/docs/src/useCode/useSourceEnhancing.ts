@@ -12,6 +12,9 @@ import type {
 import type { FallbackNode } from '../CodeHighlighter/fallbackFormat';
 import { useIsHydrated } from '../CodeHighlighter/useIsHydrated';
 import {
+  callEnhancer,
+  getEnhancerName,
+  isSyncEnhancer,
   recordEnhancerApplied,
   shouldSkipEnhancer,
 } from '../pipeline/loadIsomorphicCodeVariant/runSourceEnhancers';
@@ -25,8 +28,8 @@ const ENHANCER_TIMEOUT_MS = 10_000;
 /**
  * Applies enhancers sequentially to a HAST root, starting from a given index.
  * Each enhancer receives the output of the previous enhancer in the chain.
- * Enhancers with a stable `enhancerName` are skipped if already recorded on
- * the HAST root, and recorded after they run.
+ * Named enhancers are skipped if already recorded on the HAST root, and
+ * recorded after they run.
  */
 async function applyEnhancersFrom(
   source: HastRoot,
@@ -42,7 +45,7 @@ async function applyEnhancersFrom(
       continue;
     }
     // eslint-disable-next-line no-await-in-loop
-    current = await enhancer(current, comments, fileName);
+    current = await callEnhancer(enhancer, current, comments, fileName);
     recordEnhancerApplied(current, enhancer);
   }
   return current;
@@ -50,18 +53,18 @@ async function applyEnhancersFrom(
 
 /**
  * Whether `enhancers` would hold anything back from the server render and the
- * hydration of `root`: an enhancer the root hasn't recorded that isn't marked
- * `enhancerSync`. It reads only the recorded names and the enhancers' flags, so the
- * server and the browser agree on it.
+ * hydration of `root`: an enhancer the root hasn't recorded that isn't `sync`. It
+ * reads only the recorded names and the enhancers' shapes, so the server and the
+ * browser agree on it.
  */
 function holdsBackDuringHydration(root: RecordedHastRoot, enhancers: SourceEnhancers): boolean {
   const recorded = new Set(root.data?.appliedEnhancers);
   for (const enhancer of enhancers) {
-    const name = enhancer.enhancerName;
+    const name = getEnhancerName(enhancer);
     if (name && recorded.has(name)) {
       continue;
     }
-    if (!enhancer.enhancerSync) {
+    if (!isSyncEnhancer(enhancer)) {
       return true;
     }
     if (name) {
@@ -110,8 +113,8 @@ interface EnhanceState {
  * Enhancers already recorded on the tree are skipped.
  *
  * While `hydrating` (the server render or the hydration), the run stops, without
- * calling it, at the first enhancer that isn't marked `enhancerSync`: it and the
- * ones after it wait for the render right after hydration.
+ * calling it, at the first enhancer that isn't `sync`: it and the ones after it
+ * wait for the render right after hydration.
  *
  * The source is decoded through the shared `decodeHastSource` cache, which
  * amortizes decompression and `JSON.parse` across other consumers (`Pre`,
@@ -146,13 +149,13 @@ function computeEnhanceState(
     if (shouldSkipEnhancer(current, enhancer)) {
       continue;
     }
-    if (hydrating && !enhancer.enhancerSync) {
+    if (hydrating && !isSyncEnhancer(enhancer)) {
       return { enhancedSource: enhanced ?? source, asyncWork: null, deferred: true };
     }
     if (!enhanced) {
       current = structuredClone(current) as HastRoot;
     }
-    const result = enhancer(current, comments, name);
+    const result = callEnhancer(enhancer, current, comments, name);
     if (result instanceof Promise) {
       return {
         enhancedSource: enhanced ?? source,
@@ -210,9 +213,10 @@ function computeEnhanceState(
  * - Enhancers already recorded on the source (`appliedEnhancers`, e.g. by the
  *   server or at build time) are skipped. When all of them are, the source is
  *   returned as it is.
- * - While server rendering and hydrating, only enhancers marked `enhancerSync`
- *   (such as `createEnhanceCodeEmphasis` enhancers) run. The others wait for the
- *   render right after hydration, so an enhancer that can return a promise never
+ * - While server rendering and hydrating, enhancers run in order until the first
+ *   one that isn't `sync` (only objects with `sync: true`, such as
+ *   `createEnhanceCodeEmphasis` enhancers, are). It and the ones after it wait for
+ *   the render right after hydration, so an enhancer that can return a promise never
  *   makes the hydrated markup differ from the server HTML. A component that holds
  *   nothing back doesn't render again after hydration.
  * - Enhancers must return stable references to avoid infinite re-renders.
@@ -232,7 +236,7 @@ export function useSourceEnhancing({
   const [prevFileName, setPrevFileName] = React.useState(fileName);
 
   // Hold back, while server rendering and hydrating, every enhancer the tree hasn't
-  // recorded that isn't marked `enhancerSync`. Only such a component tracks
+  // recorded that isn't `sync`. Only such a component tracks
   // hydration, and so renders once more right after it.
   const holdsBack = React.useMemo(() => {
     if (!source || !sourceEnhancers || sourceEnhancers.length === 0) {

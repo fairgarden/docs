@@ -1,58 +1,68 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createLazySourceEnhancer } from './createLazySourceEnhancer';
 import { applyEnhancers } from '../loadIsomorphicCodeVariant/runSourceEnhancers';
-import type { HastRoot, SourceEnhancer } from '../../CodeHighlighter/types';
+import type {
+  HastRoot,
+  SourceEnhancer,
+  SourceEnhancerFunction,
+  SyncSourceEnhancerObject,
+} from '../../CodeHighlighter/types';
 
 function makeRoot(): HastRoot {
   return { type: 'root', children: [{ type: 'text', value: 'const a = 1;' }] };
 }
 
+/** Counts the times it ran on a root. */
+function countLines(root: HastRoot): HastRoot {
+  return { ...root, data: { ...root.data, totalLines: (root.data?.totalLines ?? 0) + 1 } };
+}
+
 /** An eager enhancer that counts the times it ran on a root. */
-const countPass: SourceEnhancer = (root) => ({
-  ...root,
-  data: { ...root.data, totalLines: (root.data?.totalLines ?? 0) + 1 },
-});
-countPass.enhancerName = 'countPass';
+const countPass: SyncSourceEnhancerObject = {
+  name: 'countPass',
+  sync: true,
+  enhance: countLines,
+};
 
 describe('createLazySourceEnhancer', () => {
   it('gives the enhancer its name', () => {
     const enhancer = createLazySourceEnhancer('countPass', async () => countPass);
 
-    expect(enhancer.enhancerName).toBe('countPass');
+    expect(enhancer.name).toBe('countPass');
   });
 
-  it('is not marked enhancerSync, so it never runs while server rendering or hydrating', () => {
+  it('is not sync, so it never runs while server rendering or hydrating', () => {
     const enhancer = createLazySourceEnhancer('countPass', async () => countPass);
 
-    expect(enhancer.enhancerSync).toBeUndefined();
+    expect('sync' in enhancer).toBe(false);
   });
 
-  it('requires an enhancer name', () => {
+  it('requires a name', () => {
     expect(() => createLazySourceEnhancer('', async () => countPass)).toThrow(
-      'createLazySourceEnhancer needs an enhancerName',
+      'createLazySourceEnhancer needs a name',
     );
   });
 
   it('returns a promise before it has loaded and the enhanced root after', async () => {
     const enhancer = createLazySourceEnhancer('countPass', async () => countPass);
 
-    const cold = enhancer(makeRoot(), undefined, 'a.ts');
+    const cold = enhancer.enhance(makeRoot(), undefined, 'a.ts');
     expect(cold).toBeInstanceOf(Promise);
-    expect(await cold).toEqual(countPass(makeRoot(), undefined, 'a.ts'));
+    expect(await cold).toEqual(countLines(makeRoot()));
 
-    const warm = enhancer(makeRoot(), undefined, 'a.ts');
+    const warm = enhancer.enhance(makeRoot(), undefined, 'a.ts');
     expect(warm).not.toBeInstanceOf(Promise);
-    expect(warm).toEqual(countPass(makeRoot(), undefined, 'a.ts'));
+    expect(warm).toEqual(countLines(makeRoot()));
   });
 
   it('passes the root, comments and file name to the loaded enhancer', async () => {
-    const eager = Object.assign(vi.fn(countPass), { enhancerName: 'countPass' });
-    const enhancer = createLazySourceEnhancer('countPass', async () => eager);
+    const enhance = vi.fn(countLines);
+    const enhancer = createLazySourceEnhancer('countPass', async () => ({ ...countPass, enhance }));
     const root = makeRoot();
 
-    await enhancer(root, { 1: ['@highlight'] }, 'a.ts');
+    await enhancer.enhance(root, { 1: ['@highlight'] }, 'a.ts');
 
-    expect(eager).toHaveBeenCalledWith(root, { 1: ['@highlight'] }, 'a.ts');
+    expect(enhance).toHaveBeenCalledWith(root, { 1: ['@highlight'] }, 'a.ts');
   });
 
   it('loads once for every call, including calls made while it loads', async () => {
@@ -60,11 +70,11 @@ describe('createLazySourceEnhancer', () => {
     const enhancer = createLazySourceEnhancer('countPass', load);
 
     await Promise.all([
-      enhancer(makeRoot(), undefined, 'a.ts'),
-      enhancer(makeRoot(), undefined, 'b.ts'),
+      enhancer.enhance(makeRoot(), undefined, 'a.ts'),
+      enhancer.enhance(makeRoot(), undefined, 'b.ts'),
       enhancer.preload(),
     ]);
-    enhancer(makeRoot(), undefined, 'c.ts');
+    enhancer.enhance(makeRoot(), undefined, 'c.ts');
 
     expect(load).toHaveBeenCalledTimes(1);
   });
@@ -75,8 +85,8 @@ describe('createLazySourceEnhancer', () => {
 
     await first.preload();
 
-    expect(first(makeRoot(), undefined, 'a.ts')).not.toBeInstanceOf(Promise);
-    expect(second(makeRoot(), undefined, 'a.ts')).toBeInstanceOf(Promise);
+    expect(first.enhance(makeRoot(), undefined, 'a.ts')).not.toBeInstanceOf(Promise);
+    expect(second.enhance(makeRoot(), undefined, 'a.ts')).toBeInstanceOf(Promise);
   });
 
   it('runs synchronously after preload', async () => {
@@ -84,15 +94,48 @@ describe('createLazySourceEnhancer', () => {
 
     await enhancer.preload();
 
-    expect(enhancer(makeRoot(), undefined, 'a.ts')).not.toBeInstanceOf(Promise);
+    expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).not.toBeInstanceOf(Promise);
   });
 
   it('accepts a module whose default export is the enhancer', async () => {
     const enhancer = createLazySourceEnhancer('countPass', async () => ({ default: countPass }));
 
-    expect(await enhancer(makeRoot(), undefined, 'a.ts')).toEqual(
-      countPass(makeRoot(), undefined, 'a.ts'),
-    );
+    expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
+  });
+
+  describe('loading an enhancer written as a plain function', () => {
+    const countPassFunction: SourceEnhancerFunction = (root) => countLines(root);
+
+    it('runs it', async () => {
+      const enhancer = createLazySourceEnhancer('countPass', async () => countPassFunction);
+
+      expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
+    });
+
+    it('accepts a module whose default export is the function', async () => {
+      const enhancer = createLazySourceEnhancer('countPass', async () => ({
+        default: countPassFunction,
+      }));
+
+      expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
+    });
+
+    it('warns when its deprecated enhancerName is another name', async () => {
+      const named: SourceEnhancerFunction = (root) => countLines(root);
+      named.enhancerName = 'countPass';
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const enhancer = createLazySourceEnhancer('annotate', async () => named);
+
+        await enhancer.preload();
+
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('"annotate" loaded an enhancer named "countPass"'),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 
   it('loads again after reset', async () => {
@@ -102,7 +145,7 @@ describe('createLazySourceEnhancer', () => {
 
     enhancer.reset();
 
-    expect(enhancer(makeRoot(), undefined, 'a.ts')).toBeInstanceOf(Promise);
+    expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).toBeInstanceOf(Promise);
     expect(load).toHaveBeenCalledTimes(2);
   });
 
@@ -113,11 +156,9 @@ describe('createLazySourceEnhancer', () => {
       .mockResolvedValue(countPass);
     const enhancer = createLazySourceEnhancer('countPass', load);
 
-    await expect(enhancer(makeRoot(), undefined, 'a.ts')).rejects.toThrow('chunk failed');
+    await expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).rejects.toThrow('chunk failed');
 
-    expect(await enhancer(makeRoot(), undefined, 'a.ts')).toEqual(
-      countPass(makeRoot(), undefined, 'a.ts'),
-    );
+    expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
     expect(load).toHaveBeenCalledTimes(2);
   });
 

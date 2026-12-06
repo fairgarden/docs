@@ -404,13 +404,3 @@ type ParseSource = (
   language?: string | undefined,
 ) => { data?: unknown | undefined };
 ```
-
-### SourceEnhancer
-
-```typescript
-type SourceEnhancer = (
-  root: { data?: unknown | undefined },
-  comments: {} | undefined,
-  fileName: string,
-) => { data?: unknown | undefined } | Promise;
-```
