@@ -374,6 +374,35 @@ A versatile button component for interactive actions.
     );
   });
 
+  it('should not extract description from consecutive fallback links of a demo', async () => {
+    const input = `# Button Component
+
+import { DemoButtonBasic } from './demos/basic';
+
+<DemoButtonBasic />
+
+[See Demo](./demos/basic/)
+
+---
+
+[See Setup](./demos/basic/setup/)
+
+A versatile button component for interactive actions.
+
+## Props`;
+
+    const processor = unified().use(remarkParse).use(remarkMdx).use(transformMarkdownMetadata);
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    const metadataJs = extractMetadataJs(tree);
+    expect(metadataJs).toContain(
+      'description: "A versatile button component for interactive actions."',
+    );
+  });
+
   it('should extract description from prose that links to a demo', async () => {
     const input = `# Button Component
 
