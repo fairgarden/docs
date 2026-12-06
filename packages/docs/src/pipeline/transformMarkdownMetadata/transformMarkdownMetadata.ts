@@ -72,6 +72,36 @@ function extractPlainTextFromChildren(children: PhrasingContent[]): string {
 }
 
 /**
+ * Finds the node a page's description is read from, among the siblings after its H1:
+ * - a JSX element with text directly after the H1 (e.g. `<Subtitle>…</Subtitle>`), or
+ * - the first paragraph with text before the next heading, even after a code block,
+ *   an import or a demo, so a page that opens with a usage example still has a description.
+ */
+function findDescriptionNode(siblings: RootContent[], h1Index: number): Nodes | null {
+  for (let i = h1Index + 1; i < siblings.length; i += 1) {
+    const sibling = siblings[i] as Nodes;
+    if (sibling.type === 'heading') {
+      return null;
+    }
+    if (sibling.type === 'paragraph' && extractParagraphText(sibling)) {
+      return sibling;
+    }
+    if (
+      i === h1Index + 1 &&
+      sibling.type === 'mdxJsxFlowElement' &&
+      'name' in sibling &&
+      sibling.name !== 'meta' &&
+      sibling.name !== 'Meta' &&
+      'children' in sibling &&
+      extractPlainTextFromChildren(sibling.children as PhrasingContent[]).trim()
+    ) {
+      return sibling;
+    }
+  }
+  return null;
+}
+
+/**
  * Slugify function for generating URL-friendly slugs from heading text.
  * Lowercases text and replaces non-alphanumeric characters with hyphens.
  */
@@ -560,16 +590,14 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
           firstH1 = text;
           foundFirstH1 = true;
 
-          // Mark that we need to check the next node
+          // Mark the node the description comes from
           if (
             parent &&
             index !== undefined &&
             'children' in parent &&
             Array.isArray(parent.children)
           ) {
-            if (index + 1 < parent.children.length) {
-              nextNodeAfterH1 = parent.children[index + 1];
-            }
+            nextNodeAfterH1 = findDescriptionNode(parent.children as RootContent[], index);
           }
         }
       }
