@@ -6,6 +6,7 @@ import { dirname, relative } from 'node:path';
 import { syncPageIndex } from '../syncPageIndex';
 import { markdownToMetadata } from '../syncPageIndex/metadataToMarkdown';
 import type { PageMetadata } from '../syncPageIndex/metadataToMarkdown';
+import { isMetaLinkParagraph } from '../transformMarkdownMetaLinks/isMetaLinkParagraph';
 import type { SitemapSectionData, SitemapPage } from '../../createSitemap/types';
 import type {
   TransformMarkdownMetadataOptions,
@@ -76,6 +77,7 @@ function extractPlainTextFromChildren(children: PhrasingContent[]): string {
  * - a JSX element with text directly after the H1 (e.g. `<Subtitle>…</Subtitle>`), or
  * - the first paragraph with text before the next heading, even after a code block,
  *   an import or a demo, so a page that opens with a usage example still has a description.
+ *   A demo's fallback link (`[See Demo](…)`) is skipped, as it is removed from the page.
  */
 function findDescriptionNode(siblings: RootContent[], h1Index: number): Nodes | null {
   for (let i = h1Index + 1; i < siblings.length; i += 1) {
@@ -83,7 +85,11 @@ function findDescriptionNode(siblings: RootContent[], h1Index: number): Nodes | 
     if (sibling.type === 'heading') {
       return null;
     }
-    if (sibling.type === 'paragraph' && extractParagraphText(sibling)) {
+    if (
+      sibling.type === 'paragraph' &&
+      !isMetaLinkParagraph(sibling) &&
+      extractParagraphText(sibling)
+    ) {
       return sibling;
     }
     if (

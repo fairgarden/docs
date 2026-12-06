@@ -1574,7 +1574,7 @@ export async function markdownToMetadata(markdown: string): Promise<PagesMetadat
             const sectionLink = links[0];
             const docsLink = links[1];
 
-            const pageTitle = extractPlainTextFromNode(sectionLink);
+            const pageTitle = extractTitleFromNodes(sectionLink.children);
             const slug = sectionLink.url.replace('#', '');
             const pagePath = docsLink.url;
 

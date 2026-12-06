@@ -1,5 +1,6 @@
 import type { Plugin } from 'unified';
-import type { Parent, PhrasingContent, Html, Paragraph } from 'mdast';
+import type { Parent, Html, Paragraph } from 'mdast';
+import { isMetaLinkParagraph } from './isMetaLinkParagraph';
 
 // MDX JSX types
 interface MdxJsxFlowElement {
@@ -8,8 +9,6 @@ interface MdxJsxFlowElement {
   attributes: Array<any>;
   children: Array<any>;
 }
-
-const META_LINK_TEXTS = ['See Demo', 'See Setup', 'See Types'];
 
 /**
  * Remark plugin that cleans up meta link patterns in markdown.
@@ -150,14 +149,7 @@ export const transformMarkdownMetaLinks: Plugin = () => {
 
       // Check if next node is a paragraph containing a meta link (See Demo, See Setup, See Types)
       if (next?.type === 'paragraph') {
-        const hasMetaLink = next.children.some((child: PhrasingContent) => {
-          return (
-            child.type === 'link' &&
-            child.children.some(
-              (linkChild) => linkChild.type === 'text' && META_LINK_TEXTS.includes(linkChild.value),
-            )
-          );
-        });
+        const hasMetaLink = isMetaLinkParagraph(next);
 
         // Check if there's also a thematic break (---) after the paragraph
         const hasThematicBreak = separator?.type === 'thematicBreak';
