@@ -135,7 +135,7 @@ describe('metadataToMarkdown', () => {
     expect(result).toContain('A button component.');
   });
 
-  it('should rewrite absolute image URLs to relative public paths when path is provided', () => {
+  it('should rewrite absolute image URLs to relative public paths when publicPath is provided', () => {
     const data: PagesMetadata = {
       title: 'Components',
       pages: [
@@ -153,7 +153,7 @@ describe('metadataToMarkdown', () => {
     };
 
     const result = metadataToMarkdown(data, {
-      path: 'app/lib/components/page.mdx',
+      publicPath: '../../../public',
     });
 
     expect(result).toContain(
@@ -161,7 +161,7 @@ describe('metadataToMarkdown', () => {
     );
   });
 
-  it('should not rewrite non-absolute image URLs when path is provided', () => {
+  it('should not rewrite non-absolute image URLs when publicPath is provided', () => {
     const data: PagesMetadata = {
       title: 'Components',
       pages: [
@@ -179,13 +179,13 @@ describe('metadataToMarkdown', () => {
     };
 
     const result = metadataToMarkdown(data, {
-      path: 'app/lib/components/page.mdx',
+      publicPath: '../../../public',
     });
 
     expect(result).toContain('![Button image](https://example.com/button.png)');
   });
 
-  it('should not rewrite absolute image URLs when path is not provided', () => {
+  it('should not rewrite absolute image URLs when publicPath is not provided', () => {
     const data: PagesMetadata = {
       title: 'Components',
       pages: [
@@ -207,7 +207,7 @@ describe('metadataToMarkdown', () => {
     expect(result).toContain('![Button screenshot](/lib/components/button/screenshot.png)');
   });
 
-  it('should not rewrite protocol-relative image URLs when path is provided', () => {
+  it('should not rewrite protocol-relative image URLs when publicPath is provided', () => {
     const data: PagesMetadata = {
       title: 'Components',
       pages: [
@@ -225,13 +225,13 @@ describe('metadataToMarkdown', () => {
     };
 
     const result = metadataToMarkdown(data, {
-      path: 'app/lib/components/page.mdx',
+      publicPath: '../../../public',
     });
 
     expect(result).toContain('![Button image](//cdn.example.com/button.png)');
   });
 
-  it('should rewrite absolute image URLs when path uses Windows separators', () => {
+  it('should rewrite absolute image URLs when publicPath uses Windows separators', () => {
     const data: PagesMetadata = {
       title: 'Components',
       pages: [
@@ -249,7 +249,7 @@ describe('metadataToMarkdown', () => {
     };
 
     const result = metadataToMarkdown(data, {
-      path: 'app\\lib\\components\\page.mdx',
+      publicPath: '..\\..\\..\\public',
     });
 
     expect(result).toContain(
@@ -479,7 +479,7 @@ describe('metadataToMarkdownAst', () => {
     expect(imageNode.children[0].alt).toBe('Button image');
   });
 
-  it('should rewrite absolute image URLs to relative public paths in AST when path is provided', () => {
+  it('should rewrite absolute image URLs to relative public paths in AST when publicPath is provided', () => {
     const data: PagesMetadata = {
       title: 'Components',
       pages: [
@@ -497,7 +497,7 @@ describe('metadataToMarkdownAst', () => {
     };
 
     const result = metadataToMarkdownAst(data, {
-      path: 'app/lib/components/page.mdx',
+      publicPath: '../../../public',
     });
 
     const imageNode = result.children.find(

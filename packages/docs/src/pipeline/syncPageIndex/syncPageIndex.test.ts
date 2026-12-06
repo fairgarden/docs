@@ -299,6 +299,33 @@ Old description.
     `);
   });
 
+  it('should link site-root images through the public directory of rootContext', async () => {
+    await mkdir(join(TEST_DIR, 'app', 'components', 'button'), { recursive: true });
+
+    const metadata: PageMetadata = {
+      slug: 'button',
+      path: './button/page.mdx',
+      title: 'Button',
+      description: 'A button component.',
+      image: {
+        url: '/components/button.png',
+        alt: 'Button preview',
+      },
+    };
+
+    await syncPageIndex({
+      pagePath: join(TEST_DIR, 'app', 'components', 'button', 'page.mdx'),
+      metadata,
+      indexTitle: 'Components',
+      baseDir: join(TEST_DIR, 'app'),
+      rootContext: TEST_DIR,
+    });
+
+    const content = await readFile(join(TEST_DIR, 'app', 'components', 'page.mdx'), 'utf-8');
+
+    expect(content).toContain('![Button preview](../../public/components/button.png)');
+  });
+
   it('should preserve order from existing index', async () => {
     const indexPath = join(TEST_DIR, 'components', 'page.mdx');
     const existingContent = `# Components
