@@ -494,6 +494,7 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
     const root = tree as Root;
     const headings: Array<{ depth: number; text: string; children: PhrasingContent[] }> = [];
     let metadata: ExtractedMetadata | null = null;
+    let indexImage: ExtractedMetadata['image'];
     let firstH1: string | null = null;
     let firstParagraphAfterH1: string | null = null;
     let metadataNode: Nodes | null = null; // Track the ESM node containing metadata
@@ -527,12 +528,10 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
             );
           }
 
-          const image = getOpenGraphImage(
+          // Kept apart from `metadata`, whose missing fields are merged back into the export.
+          indexImage = getOpenGraphImage(
             'openGraph' in extracted ? extracted.openGraph : undefined,
           );
-          if (image) {
-            extracted.image = image;
-          }
           metadata = extracted;
           metadataNode = node;
         }
@@ -1048,7 +1047,11 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
             pageMetadataOptions.visibleDescriptionMarkdown = firstParagraphMarkdown;
           }
 
-          const pageMetadata = toPageMetadata(metadata, file.path, pageMetadataOptions);
+          const pageMetadata = toPageMetadata(
+            indexImage ? { ...metadata, image: indexImage } : metadata,
+            file.path,
+            pageMetadataOptions,
+          );
           const updateOptions: Parameters<typeof syncPageIndex>[0] = {
             pagePath: file.path,
             metadata: pageMetadata,

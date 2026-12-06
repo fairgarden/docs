@@ -1413,6 +1413,50 @@ export const metadata =
     });
   });
 
+  it('should keep the Open Graph image out of the exported metadata', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    const input = `# Button
+
+A button component.
+
+## Usage
+
+## Styling
+
+export const metadata = {
+  openGraph: {
+    images: [{ url: '/preview.png', alt: 'Preview' }],
+  },
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    // Next.js has no top-level `image` field, so only the index receives it.
+    expect(mockSyncPageIndex.mock.calls[0][0].metadata?.image).toEqual({
+      url: '/preview.png',
+      alt: 'Preview',
+    });
+    const metadataJs = extractMetadataJs(tree);
+    expect(metadataJs).toContain('sections:');
+    expect(metadataJs).not.toContain('image: {');
+  });
+
   it.each([
     ['a single URL', `'/preview.png'`, { url: '/preview.png' }],
     [
