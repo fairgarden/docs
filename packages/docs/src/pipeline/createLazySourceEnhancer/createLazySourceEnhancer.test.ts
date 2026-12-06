@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createLazySourceEnhancer } from './createLazySourceEnhancer';
+import type { LoadSourceEnhancer } from './createLazySourceEnhancer';
 import { applyEnhancers } from '../loadIsomorphicCodeVariant/runSourceEnhancers';
 import type {
   HastRoot,
@@ -157,6 +158,21 @@ describe('createLazySourceEnhancer', () => {
     const enhancer = createLazySourceEnhancer('countPass', load);
 
     await expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).rejects.toThrow('chunk failed');
+
+    expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries loading again when the loader throws before returning a promise', async () => {
+    const load = vi
+      .fn<LoadSourceEnhancer>()
+      .mockImplementationOnce(() => {
+        throw new Error('loader failed');
+      })
+      .mockResolvedValue(countPass);
+    const enhancer = createLazySourceEnhancer('countPass', load);
+
+    await expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).rejects.toThrow('loader failed');
 
     expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
     expect(load).toHaveBeenCalledTimes(2);

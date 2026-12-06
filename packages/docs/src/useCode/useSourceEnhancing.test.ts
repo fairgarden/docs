@@ -304,6 +304,36 @@ describe('useSourceEnhancing', () => {
   });
 
   describe('async enhancers', () => {
+    it('gives the result a new identity when an async enhancer returns the root it was given', async () => {
+      // The sync enhancer's result is what renders while the async one runs. The async
+      // one mutates that same root and returns it, so consumers that memoize on the
+      // source only see the change through a new identity.
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        () => makeHast('sync'),
+        async (root) => {
+          (root.children[0] as { value: string }).value = 'async';
+          return root;
+        },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+      const shownWhileEnhancing = result.current.enhancedSource;
+
+      await vi.waitFor(() => {
+        expect(result.current.isEnhancing).toBe(false);
+      });
+      expect(textOf(result.current.enhancedSource)).toBe('async');
+      expect(result.current.enhancedSource).not.toBe(shownWhileEnhancing);
+    });
+
     it('should show original source immediately and resolve async enhancer', async () => {
       const source = makeHast('original');
       const enhanced = makeHast('enhanced-async');

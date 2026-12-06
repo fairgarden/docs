@@ -1,5 +1,5 @@
 import type { Root as HastRoot } from 'hast';
-import type { SourceComments, SourceEnhancers } from './types';
+import type { SourceComments, SourceEnhancers, SyncSourceEnhancerObject } from './types';
 import { buildRootFallback } from './fallbackFormat';
 import type { FallbackNode } from './fallbackFormat';
 import { parsePlainText } from '../pipeline/parseSource';
@@ -38,12 +38,13 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
  * Synchronous by design — it runs at fallback-prep time inside the (sync)
  * `prepareInitialSource`, which can be part of a server render that the browser
  * then hydrates (a `CodeHighlighter` rendered by a client component). So, like
- * `useCode` while hydrating, it runs only the `sync` enhancers, such as
- * `createEnhanceCodeEmphasis` enhancers, and skips the rest: one that loads on demand
- * could return synchronously on one side and a promise on the other, and prepare a
- * different fallback on each. With none to run, or when one returns a promise
- * anyway, it returns `undefined` so the caller falls back to the naive single-frame
- * wrap rather than blocking.
+ * `useCode` while hydrating, it runs the enhancers in order until the first one that
+ * isn't `sync` (only objects with `sync: true`, such as `createEnhanceCodeEmphasis`
+ * enhancers, are). One that loads on demand could return synchronously on one side
+ * and a promise on the other, and prepare a different fallback on each, and the
+ * `sync` enhancers after it could depend on its output. With none to run, or when
+ * one returns a promise anyway, it returns `undefined` so the caller falls back to
+ * the naive single-frame wrap rather than blocking.
  */
 export function buildStringFallback(
   source: string,
@@ -51,7 +52,13 @@ export function buildStringFallback(
   fileName: string,
   sourceEnhancers: SourceEnhancers,
 ): StringFallbackResult | undefined {
-  const synchronousEnhancers = sourceEnhancers.filter(isSyncEnhancer);
+  const synchronousEnhancers: SyncSourceEnhancerObject[] = [];
+  for (const enhancer of sourceEnhancers) {
+    if (!isSyncEnhancer(enhancer)) {
+      break;
+    }
+    synchronousEnhancers.push(enhancer);
+  }
   if (synchronousEnhancers.length === 0) {
     return undefined;
   }

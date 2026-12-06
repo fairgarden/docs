@@ -104,6 +104,10 @@ export function createLazySourceEnhancer(
           }
           return enhancer;
         } finally {
+          // `load()` can throw before it returns a promise, which runs this block
+          // before this promise is assigned to `loading`. Wait for that assignment,
+          // so a failed load is never left cached.
+          await Promise.resolve();
           if (loadGeneration === generation) {
             loading = undefined;
           }

@@ -227,6 +227,35 @@ describe('useSourceEnhancing', () => {
       result.unmount();
     });
 
+    it('hydrates without a mismatch when a sync enhancer before it drops the recorded names', async () => {
+      // The source recorded the lazy enhancer, but a sync enhancer ahead of it returns
+      // a new root without that record, so the lazy one runs after all.
+      const dropRecords: SourceEnhancer = {
+        sync: true,
+        enhance: (root) => ({ type: 'root', children: root.children }),
+      };
+      const createRecordedBlock = (onRender?: (frameTypes: FrameTypes) => void) => {
+        const recorded = parseButton();
+        recorded.data = { ...recorded.data, appliedEnhancers: ['enhanceCodeEmphasis'] };
+        return (
+          <EnhancedFrames
+            source={recorded}
+            sourceEnhancers={[dropRecords, enhanceCodeEmphasisLazy]}
+            onRender={onRender}
+          />
+        );
+      };
+
+      const result = await serveThenHydrate(createRecordedBlock, {
+        server: 'not loaded',
+        client: 'loaded',
+      });
+
+      expect(result.hydrationErrors).toEqual([]);
+      expect(result.firstClientFrameTypes).toEqual(result.serverFrameTypes);
+      result.unmount();
+    });
+
     it('never runs the enhancer for a source that already recorded it', async () => {
       const lazyEnhancer = {
         ...enhanceCodeEmphasisLazy,

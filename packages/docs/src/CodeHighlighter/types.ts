@@ -515,8 +515,8 @@ export interface SourceEnhancerObject {
  *   hydration, unless an enhancer before it isn't `sync`: that one and every one
  *   after it run right after hydration.
  * - Passed to `CodeHighlighter`'s `sourceEnhancers`, it runs in the server loader
- *   like any enhancer, and also shapes the loading fallback, which skips the
- *   enhancers that aren't `sync`.
+ *   like any enhancer, and also shapes the loading fallback, which, like `useCode`
+ *   while hydrating, stops at the first enhancer that isn't `sync`.
  */
 export interface SyncSourceEnhancerObject {
   /**

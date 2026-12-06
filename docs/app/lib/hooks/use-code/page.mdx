@@ -701,7 +701,7 @@ Source enhancers allow you to modify the parsed HAST (Hypertext Abstract Syntax 
 
 Enhancers can be passed to either:
 
-- **`CodeHighlighter`** component via the `sourceEnhancers` prop (runs on the server, when it loads the code; only the `sync` ones shape the loading fallback)
+- **`CodeHighlighter`** component via the `sourceEnhancers` prop (runs on the server, when it loads the code; the loading fallback runs them until the first one that isn't `sync`)
 - **`useCode`** hook via the `sourceEnhancers` option (runs on the client: during the server render and hydration when `sync`, otherwise right after hydration)
 
 ### Enhancer Basic Usage
@@ -756,7 +756,7 @@ While server rendering and hydrating, `useCode` runs the enhancers in order unti
 > When a synchronous enhancer runs depends on where it's passed:
 >
 > - **Given to `useCode` or a provider:** without `sync: true`, it runs right after hydration, so its output isn't in the server HTML and appears on the first render after hydration. With `sync: true`, it runs during the server render and the hydration, and its output is in the server HTML.
-> - **Given to `CodeHighlighter`'s `sourceEnhancers`:** the server loader runs it on the loaded code, `sync` or not. The loading fallback applies only `sync` enhancers, so one that isn't `sync` doesn't window the fallback.
+> - **Given to `CodeHighlighter`'s `sourceEnhancers`:** the server loader runs it on the loaded code, `sync` or not. The loading fallback runs the enhancers in order until the first one that isn't `sync`, as `useCode` does while hydrating, so put `sync` enhancers first.
 
 A plain function can still get a name from an `enhancerName` property, but that is deprecated: write the enhancer as an object instead.
 

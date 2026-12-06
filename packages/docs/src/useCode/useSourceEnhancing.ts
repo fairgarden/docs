@@ -56,6 +56,11 @@ async function applyEnhancersFrom(
  * hydration of `root`: an enhancer the root hasn't recorded that isn't `sync`. It
  * reads only the recorded names and the enhancers' shapes, so the server and the
  * browser agree on it.
+ *
+ * It must never answer `false` for a chain that `computeEnhanceState` would hold
+ * back, or the hydration gate is off while an enhancer that isn't `sync` runs. A
+ * `sync` enhancer can return a new root without the names recorded before it, so
+ * once one runs, only its own name is assumed to be recorded.
  */
 function holdsBackDuringHydration(root: RecordedHastRoot, enhancers: SourceEnhancers): boolean {
   const recorded = new Set(root.data?.appliedEnhancers);
@@ -67,6 +72,7 @@ function holdsBackDuringHydration(root: RecordedHastRoot, enhancers: SourceEnhan
     if (!isSyncEnhancer(enhancer)) {
       return true;
     }
+    recorded.clear();
     if (name) {
       recorded.add(name);
     }
@@ -320,7 +326,14 @@ export function useSourceEnhancing({
           asyncStartIndex + 1,
         );
         if (!cancelled) {
-          setState({ enhancedSource: final, asyncWork: null, deferred: false });
+          setState((previous) => ({
+            // An async enhancer can mutate and return the root that is already shown
+            // (the sync enhancers' result). Consumers memoize on the source's
+            // identity, and `<Pre>` stays mounted, so give it a new one.
+            enhancedSource: final === previous.enhancedSource ? structuredClone(final) : final,
+            asyncWork: null,
+            deferred: false,
+          }));
         }
       } catch (error) {
         // A rejected async enhancer must not strand `asyncWork` non-null forever.

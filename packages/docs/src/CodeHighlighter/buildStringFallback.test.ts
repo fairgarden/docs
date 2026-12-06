@@ -167,13 +167,41 @@ describe('buildStringFallback', () => {
       expect(result).toBeUndefined();
     });
 
-    it('still runs the sync enhancers around it', () => {
+    it('stops at it, as useCode does while hydrating, even before sync enhancers', () => {
       const result = buildStringFallback(source, undefined, 'test.ts', [
         createLoadOnDemandEnhancer(),
         createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 }),
       ]);
 
+      expect(result).toBeUndefined();
+    });
+
+    it('still runs the sync enhancers before it', () => {
+      const result = buildStringFallback(source, undefined, 'test.ts', [
+        createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 }),
+        createLoadOnDemandEnhancer(),
+      ]);
+
       expect(result).toMatchObject({ totalLines: 30, focusedLines: 12, collapsible: true });
+    });
+
+    it('never runs a sync enhancer without the output of one before it', () => {
+      const addMetadata: SourceEnhancer = {
+        enhance: async (root) => ({ ...root, data: { ...root.data, focusedLines: 1 } }),
+      };
+      const requireMetadata: SyncSourceEnhancerObject = {
+        sync: true,
+        enhance: (root) => {
+          if (root.data?.focusedLines === undefined) {
+            throw new Error('missing metadata');
+          }
+          return root;
+        },
+      };
+
+      expect(
+        buildStringFallback(source, undefined, 'test.ts', [addMetadata, requireMetadata]),
+      ).toBeUndefined();
     });
   });
 });
