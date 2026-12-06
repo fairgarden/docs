@@ -1669,6 +1669,8 @@ export const metadata = {
 
     expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
     expect(mockSyncPageIndex.mock.calls[0][0].metadata?.title).toBe('Button');
+    // The inferred title reaches the export too, since `[title]` doesn't define `title`
+    expect(extractMetadataJs(tree)).toContain('title: "Button"');
   });
 
   it('should throw when metadata has a top-level image field set to a variable', async () => {

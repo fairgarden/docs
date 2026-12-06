@@ -372,7 +372,8 @@ function updateMetadataInEstree(estree: Program, metadata: ExtractedMetadata): v
             existingProps
               .filter((prop) => prop.type === 'Property')
               .map((prop) => {
-                if ('name' in prop.key) {
+                // `[field]` names whatever the variable holds, as in convertEstreeObjectToPlain
+                if (!prop.computed && 'name' in prop.key) {
                   return (prop.key as { name: string }).name;
                 }
                 if ('value' in prop.key) {
