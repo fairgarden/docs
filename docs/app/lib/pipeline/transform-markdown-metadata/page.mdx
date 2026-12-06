@@ -424,6 +424,20 @@ export const metadata =
 
 > **Note**: This uses MDX's ES module syntax (`export const`), not traditional YAML frontmatter.
 
+### Index Images
+
+The first image in `openGraph.images` also becomes the page's image in its [section index](#index-generation), where an index wrapper such as `PagesIndex` can show it on the page's card. `images` can be one image or a list, given as a URL string or an object with `url` and `alt`.
+
+The plugin reads the metadata without running the module, so it only uses a `url` written as a string. An expression such as `new URL(...)`, or a variable, leaves the page without an index image. Next.js has no top-level `image` field, so `metadata.image` throws an error that points to `openGraph.images` instead.
+
+A screenshot of one of the page's demos makes a good index image. An end-to-end test can save one into `public/` at the URL the metadata names:
+
+```ts
+await page.locator('.demo').first().screenshot({
+  path: 'public/components/code-highlighter/demos/demo-variants.png',
+});
+```
+
 ### The `Metadata` Type
 
 The `Metadata` type **extends Next.js [`Metadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata#the-metadata-object)** with an `audience` field for page categorization. All standard Next.js metadata fields (`title`, `description`, `openGraph`, `robots`, etc.) remain available.
@@ -499,6 +513,7 @@ export function TableOfContents() {
 - **Minimal metadata**: Only export what can't be derived from content
 - **Keywords**: Add relevant, searchable keywords at the end of the file
 - **Open Graph**: Add OG metadata at the end when sharing on social media
+- **Literal values**: Write values as literals, since a variable or expression can't be read at build time and is ignored
 - **End placement**: Always place `export const metadata` at the end of the file
 
 ### Index Management
@@ -1049,6 +1064,7 @@ The plugin handles errors gracefully:
 - **Missing title**: Falls back to directory name
 - **No description**: Returns `undefined`
 - **Invalid metadata export**: Logs error and continues
+- **Top-level `image` field**: Throws, pointing to `openGraph.images`, since Next.js ignores `image`
 - **File system errors**: Logs warning but doesn't fail build
 - **Malformed headings**: Skips invalid headings, processes rest
 
