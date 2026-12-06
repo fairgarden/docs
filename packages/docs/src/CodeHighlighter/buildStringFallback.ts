@@ -38,7 +38,7 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
  * `prepareInitialSource`, which can be part of a server render that the browser
  * then hydrates (a `CodeHighlighter` rendered by a client component). So, like
  * `useCode` while hydrating, it runs only the enhancers marked `enhancerSync`, such
- * as the built-in emphasis enhancers, and skips the rest: one that loads on demand
+ * as `createEnhanceCodeEmphasis` enhancers, and skips the rest: one that loads on demand
  * could return synchronously on one side and a promise on the other, and prepare a
  * different fallback on each. With none to run, or when one returns a promise
  * anyway, it returns `undefined` so the caller falls back to the naive single-frame

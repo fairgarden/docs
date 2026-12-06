@@ -170,6 +170,7 @@ async function serveThenHydrate(
   container.innerHTML = toServerHtml(page);
   document.body.append(container);
   const server = readCode(container);
+  const serverPre = container.querySelector('pre');
 
   await setLoadState(loadState.client, lazyEnhancers);
   const hydrationErrors: string[] = [];
@@ -194,6 +195,10 @@ async function serveThenHydrate(
   return {
     server,
     hydrated: readCode(container),
+    // The `<pre>` the server rendered, and the one on the page once the client settled:
+    // the same element unless the client replaced it.
+    serverPre,
+    hydratedPre: container.querySelector('pre'),
     hydrationErrors,
     unmount: () => {
       React.act(() => root?.unmount());
@@ -239,6 +244,30 @@ describe('CodeHighlighter hydration', () => {
       markup.push(toServerHtml(page));
 
       expect(markup[1]).toBe(markup[0]);
+    });
+
+    it('keeps the server-rendered code block when the emphasis applies right after hydration', async () => {
+      const result = await serveThenHydrate(await createInlinePage(), {
+        server: 'loaded',
+        client: 'loaded',
+      });
+
+      expect(result.hydrated.frameTypes).toEqual(['focus']);
+      expect(result.hydratedPre).not.toBeNull();
+      expect(result.hydratedPre).toBe(result.serverPre);
+      result.unmount();
+    });
+
+    it('keeps the server-rendered code block when the emphasis loads after hydration', async () => {
+      const result = await serveThenHydrate(await createInlinePage(), {
+        server: 'loaded',
+        client: 'not loaded',
+      });
+
+      expect(result.hydrated.frameTypes).toEqual(['focus']);
+      expect(result.hydratedPre).not.toBeNull();
+      expect(result.hydratedPre).toBe(result.serverPre);
+      result.unmount();
     });
   });
 

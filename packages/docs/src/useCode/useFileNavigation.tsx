@@ -67,17 +67,15 @@ export function isHashRelevantToDemo(urlHash: string | null, mainSlug?: string):
   return urlHash.startsWith(`${kebabSlug}:`);
 }
 
-function getPreRenderKey(
-  slug: string | undefined,
-  enhancementPhase: 'plain' | 'base' | 'enhanced' = 'plain',
-): string {
-  // Intentionally keyed only on the canonical file slug (and enhancement
-  // phase). Transforms (e.g. JS↔TS) swap the *content* of the same file —
-  // including `selectedTransform` here would unmount/remount `<Pre>` on
-  // every transform toggle, dropping scroll position, focus, and any
-  // IO/RO-driven UI state. Slugs are already built from the original
+function getPreRenderKey(slug: string | undefined): string {
+  // Intentionally keyed only on the canonical file slug. Transforms (e.g. JS↔TS)
+  // and source enhancers swap the *content* of the same file — keying on either
+  // would unmount/remount `<Pre>` on every transform toggle, and right after
+  // hydration whenever an enhancer was held back, dropping scroll position, focus,
+  // and any IO/RO-driven UI state. `<Pre>` re-seeds its visible frames when its
+  // tree changes instead. Slugs are already built from the original
   // (pre-transform) file name, so the key stays stable across transforms.
-  return `${slug ?? 'code'}:${enhancementPhase}`;
+  return slug ?? 'code';
 }
 
 interface UseFileNavigationProps {
@@ -675,7 +673,7 @@ export function useFileNavigation({
   }, [selectedFileNameInternal, selectedVariant]);
 
   // Apply source enhancers to the selected file
-  const { enhancedSource, isEnhancing } = useSourceEnhancing({
+  const { enhancedSource } = useSourceEnhancing({
     source: selectedFile,
     fileName: selectedFileName,
     comments: selectedFileComments,
@@ -740,14 +738,9 @@ export function useFileNavigation({
         selectedFileNameInternal ?? selectedVariant.fileName ?? 'code',
         selectedVariantKey,
       );
-      let enhancementPhase: 'plain' | 'base' | 'enhanced' = 'plain';
-      if (sourceEnhancers && sourceEnhancers.length > 0) {
-        enhancementPhase = isEnhancing ? 'base' : 'enhanced';
-      }
-
       return (
         <Pre
-          key={getPreRenderKey(fileSlug, enhancementPhase)}
+          key={getPreRenderKey(fileSlug)}
           className={preClassName}
           fileName={fileName}
           bridgeLineMode={variantBridgeLineMode}
@@ -781,7 +774,6 @@ export function useFileNavigation({
     onActivate,
     editable,
     enhancedSource,
-    isEnhancing,
     mainSlug,
     selectedFile,
     selectedVariantKey,

@@ -10,7 +10,7 @@ import type { HastRoot, SourceComments, SourceEnhancer } from '../../CodeHighlig
 export type LoadSourceEnhancer = () => Promise<SourceEnhancer | { default: SourceEnhancer }>;
 
 /** A source enhancer built by {@link createLazySourceEnhancer}. */
-export interface LazySourceEnhancer extends SourceEnhancer {
+export type LazySourceEnhancer = SourceEnhancer & {
   enhancerName: string;
   /**
    * Loads the enhancer now, so later calls run synchronously, for instance when a
@@ -19,7 +19,7 @@ export interface LazySourceEnhancer extends SourceEnhancer {
   preload: () => Promise<void>;
   /** Forgets the loaded enhancer, so the next call loads it again. Intended for tests. */
   reset: () => void;
-}
+};
 
 /**
  * Builds a source enhancer that loads its implementation on demand, keeping it out

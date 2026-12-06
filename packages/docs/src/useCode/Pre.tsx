@@ -554,12 +554,13 @@ export function Pre({
   );
 
   // Re-seed `visibleFrames` whenever the parsed tree identity changes
-  // (e.g. a transform swap such as JS↔TS, where the host keeps `<Pre>`
-  // mounted — see `getPreRenderKey` in `useFileNavigation`). Without
-  // this, frame indices computed from a prior tree leak into the new
-  // one: any emphasis frames that should be visible on first render of
-  // the new tree would stay un-hydrated until the IntersectionObserver
-  // corrects them (or indefinitely in environments without IO).
+  // (e.g. a transform swap such as JS↔TS, or a source enhancer adding its
+  // frames, where the host keeps `<Pre>` mounted — see `getPreRenderKey` in
+  // `useFileNavigation`). Without this, frame indices computed from a prior
+  // tree leak into the new one: any emphasis frames that should be visible
+  // on first render of the new tree would stay un-hydrated until the
+  // IntersectionObserver corrects them (or indefinitely in environments
+  // without IO).
   //
   // We *union* the new initial-visible set onto whatever is currently
   // visible rather than replacing outright. Replacing would drop frames

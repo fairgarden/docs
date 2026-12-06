@@ -18,9 +18,8 @@ import {
 
 // Safety-net deadline (ms) for the async enhancer pass. A client-side enhancer that
 // REJECTS or HANGS would otherwise leave `asyncWork` non-null forever — keeping
-// `isEnhancing` true and locking the consumer (`<Pre>` via `useFileNavigation`) at its
-// un-enhanced 'base' phase until a full page reload. On failure/timeout we settle to the
-// already sync-enhanced result so the phase advances.
+// `isEnhancing` true until a full page reload. On failure/timeout we settle to the
+// already sync-enhanced result so `isEnhancing` drops.
 const ENHANCER_TIMEOUT_MS = 10_000;
 
 /**
@@ -287,8 +286,8 @@ export function useSourceEnhancing({
     let cancelled = false;
 
     // Clear `asyncWork` (keeping whatever enhanced source we already have) so
-    // `isEnhancing` drops and the consumer's phase advances. Used by the failure and
-    // timeout paths below — without it a rejected/hung enhancer wedges 'base' forever.
+    // `isEnhancing` drops. Used by the failure and timeout paths below — without it a
+    // rejected/hung enhancer would report itself enhancing forever.
     const settleWithCurrent = () => {
       if (!cancelled) {
         setState((previous) => ({
@@ -300,7 +299,7 @@ export function useSourceEnhancing({
     };
 
     // Safety net for a hung enhancer (a promise that never settles): force-settle after
-    // the deadline so the un-enhanced phase isn't locked until a reload.
+    // the deadline so `isEnhancing` doesn't stay true until a reload.
     const timer = setTimeout(settleWithCurrent, ENHANCER_TIMEOUT_MS);
 
     async function continueEnhancing() {

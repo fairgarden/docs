@@ -64,5 +64,5 @@ default export is the enhancer.
 **Return Value:**
 
 ```tsx
-type ReturnValue = Promise<LazySourceEnhancer | { default: LazySourceEnhancer }>;
+type ReturnValue = Promise<SourceEnhancer | { default: SourceEnhancer }>;
 ```

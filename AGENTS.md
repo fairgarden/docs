@@ -140,6 +140,14 @@ unlinked `code-highlighter/demos/code-inline-hydration` fixture does. To reprodu
 `pnpm docs:dev` fresh and run the e2e test against it: Playwright reuses a server already
 running on port 3000.
 
+#### `Socket path exceeds the maximum length of 108 bytes`
+
+The types loader listens on a Unix socket at `docs/.next/fairgarden-docs/types.sock` (the
+`socketDir` `withFairGardenDocs` sets), and Unix socket paths are limited to about 108 bytes. In a
+checkout with a long path, such as a git worktree under `.claude/worktrees/`, `pnpm docs:validate`
+and `pnpm docs:build` cannot generate types ("Socket file did not appear within 30000ms"). Use a
+checkout with a shorter path, for instance a worktree next to the repository.
+
 #### Landing page (`docs/app/(shared)/page.mdx`)
 
 The landing page is markdown first like every other page. Each band is **one** wrapper from
