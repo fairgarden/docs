@@ -1637,6 +1637,40 @@ export const metadata = {
     expect(mockSyncPageIndex.mock.calls[0][0].metadata?.keywords).toEqual(['button']);
   });
 
+  it('should ignore metadata properties with computed keys', async () => {
+    const { syncPageIndex } = await import('../syncPageIndex');
+    const mockSyncPageIndex = vi.mocked(syncPageIndex);
+    mockSyncPageIndex.mockClear();
+
+    // The key of `[image]` is whatever the variable holds, not the string 'image'.
+    const input = `# Button
+
+A button component.
+
+export const metadata = {
+  [image]: 'Something else',
+  [title]: 'Not the title',
+};`;
+
+    const processor = unified()
+      .use(remarkParse)
+      .use(remarkMdx)
+      .use(transformMarkdownMetadata, {
+        extractToIndex: {
+          include: ['app'],
+          exclude: [],
+          baseDir: '/test',
+        },
+      });
+
+    const tree = processor.parse(input);
+    const file = { path: '/test/app/components/button/page.mdx', value: input };
+    await processor.run(tree, file as any);
+
+    expect(mockSyncPageIndex).toHaveBeenCalledTimes(1);
+    expect(mockSyncPageIndex.mock.calls[0][0].metadata?.title).toBe('Button');
+  });
+
   it('should throw when metadata has a top-level image field set to a variable', async () => {
     const input = `# Code Highlighter
 

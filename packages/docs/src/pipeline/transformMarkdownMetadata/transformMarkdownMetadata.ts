@@ -180,7 +180,9 @@ function convertEstreeObjectToPlain(
           prop.key
         ) {
           let key = '';
-          if ('name' in prop.key && typeof prop.key.name === 'string') {
+          // In `{ [field]: value }` the key is the variable's value, so its name can't be used
+          const computed = 'computed' in prop && prop.computed === true;
+          if (!computed && 'name' in prop.key && typeof prop.key.name === 'string') {
             key = prop.key.name;
           } else if ('value' in prop.key) {
             key = String(prop.key.value);

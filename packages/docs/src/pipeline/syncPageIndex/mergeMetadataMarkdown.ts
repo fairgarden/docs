@@ -23,6 +23,12 @@ export interface MergeMetadataMarkdownOptions extends Omit<
    */
   path?: string;
   /**
+   * The path from the generated file's directory to the site's `public/` directory.
+   * When set, page images served from the site root are linked through it.
+   * @example '../../../public'
+   */
+  publicPath?: string;
+  /**
    * If true, preserve existing page titles and slugs when they exist.
    * New metadata titles/slugs will only be used if the existing page doesn't have them.
    * Useful when auto-generating metadata that shouldn't override user-set values.
@@ -231,11 +237,11 @@ export async function mergeMetadataMarkdown(
   newMetadata: PagesMetadata,
   options: MergeMetadataMarkdownOptions = {},
 ): Promise<string> {
-  const { path } = options;
+  const { path, publicPath } = options;
   const { metadata, indexWrapperComponent, editableMarker } = await mergeMetadataPages(
     existingMarkdown,
     newMetadata,
     options,
   );
-  return metadataToMarkdown(metadata, { editableMarker, indexWrapperComponent, path });
+  return metadataToMarkdown(metadata, { editableMarker, indexWrapperComponent, path, publicPath });
 }
