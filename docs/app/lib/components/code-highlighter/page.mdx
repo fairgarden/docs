@@ -209,28 +209,15 @@ also hoists the fallback up to the client, where its text is the DEFLATE diction
 used to decompress the `hastCompressed` source; a `ContentLoading` component that
 doesn't call it will throw. See the demo above for the full pattern.
 
-**Keeping the loading state mounted.** By default the `Content` replaces the
-`ContentLoading` when it is ready, so anything both render, such as a live demo
-preview, mounts again and loses its state. With `hostContent` (on `CodeHighlighter`,
-or as a demo factory option), the `ContentLoading` stays mounted and renders the
-`Content` inside it: `useCodeFallback(props)` returns it as `content`, `null` until it
-is ready. Render the preview in the `ContentLoading` and the code in the `Content`,
-which still loads in its own chunk:
-
-```tsx
-import { useCodeFallback } from '@fairgarden/docs/CodeHighlighter';
-
-function DemoLoading(props) {
-  const { code, content } = useCodeFallback(props);
-  return (
-    <div>
-      {/* Mounts once: the content renders beside it, not in its place. */}
-      <div className="demo-component">{props.component}</div>
-      {content ?? <pre>{code}</pre>}
-    </div>
-  );
-}
-```
+**The preview across the swap.** A demo's component stays mounted, with its state,
+when the `Content` replaces the `ContentLoading`. Both get each variant's component in
+a slot (the `component` and `components` props of `ContentLoading`, and `components`
+from the content's `useDemo`): render it where the preview goes, and `CodeHighlighter`
+renders the component once, through a portal it moves into whichever slot is mounted.
+On the server the slot renders the component inline, so the HTML carries it; the
+browser mounts it once, in place of that HTML, while the page hydrates. The slot and
+the portal's container are `display: contents` elements around the component's own,
+so styles that target the preview's direct children see them.
 
 ---
 

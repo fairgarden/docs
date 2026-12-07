@@ -727,16 +727,6 @@ export interface CodeRenderingProps<T extends {}> {
   Content: React.ComponentType<ContentProps<T>>;
   /** Additional props passed to the Content component */
   contentProps?: T;
-  /**
-   * Keep the `ContentLoading` mounted when the content is ready, and render the
-   * `Content` inside it, where it renders `useCodeFallback(props).content`,
-   * instead of replacing it. What the `ContentLoading` draws, such as a live
-   * preview, then mounts once and keeps its state, while the `Content` still
-   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
-   * as usual.
-   * @default false
-   */
-  hostContent?: boolean;
 }
 
 /**
@@ -749,16 +739,6 @@ export interface CodeClientRenderingProps {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
-  /**
-   * Keep the `ContentLoading` mounted when the content is ready, and render the
-   * `Content` inside it, where it renders `useCodeFallback(props).content`,
-   * instead of replacing it. What the `ContentLoading` draws, such as a live
-   * preview, then mounts once and keeps its state, while the `Content` still
-   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
-   * as usual.
-   * @default false
-   */
-  hostContent?: boolean;
 }
 
 /**

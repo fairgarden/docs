@@ -8,6 +8,7 @@ import type {
 import type { CompressedFallback } from './fallbackFormat';
 import { replaceUrlPrefix } from '../pipeline/loaderUtils/applyUrlPrefix';
 import { resolveFallbackCritical } from './resolveFallbackCritical';
+import { toPreviewSlots } from './previewSlots';
 
 export interface CreateClientPropsOptions<T extends {}> extends CodeHighlighterBaseProps<T> {
   code?: Code;
@@ -54,7 +55,8 @@ export function createClientProps<T extends {}>(
   const contentProps = {
     ...props.contentProps,
     code: code || precompute,
-    components: props.components,
+    // In the slots that keep them mounted across the swap (see `PreviewSlot`).
+    components: toPreviewSlots(props.components),
     name: props.name,
     slug: props.slug,
     url,
@@ -86,7 +88,6 @@ export function createClientProps<T extends {}>(
     highlightAfter: highlightAfter || 'idle',
     enhanceAfter: enhanceAfter || 'idle',
     skipFallback: props.skipFallback,
-    hostContent: props.hostContent,
     controlled: props.controlled,
     editActivation: props.editActivation,
     residualFallbacks: props.residualFallbacks,

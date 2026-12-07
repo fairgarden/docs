@@ -9,6 +9,7 @@ import type {
 } from './types';
 import type { CompressedFallback } from './fallbackFormat';
 import { buildStringFallback } from './buildStringFallback';
+import { toPreviewSlot, toPreviewSlots } from './previewSlots';
 import { resolveFallbackCritical } from './resolveFallbackCritical';
 import { codeToFallbackProps, stripFallbackHastsFromCode } from './codeToFallbackProps';
 import {
@@ -336,11 +337,12 @@ export function prepareInitialSource<T extends {}>(
     codeForClient = scatterResidualFallbacks(codeForClient, allFallbackHasts);
   }
 
-  // Get the component for the selected variant
-  const component = props.components?.[initialVariant];
+  // Get the component for the selected variant, in the slot that keeps it mounted
+  // when the content replaces this loading state (see `PreviewSlot`).
+  const component = toPreviewSlot(initialVariant, props.components?.[initialVariant]);
 
   // Only include components (plural) if we're also including extraVariants
-  const components = fallbackProps.extraVariants ? props.components : undefined;
+  const components = fallbackProps.extraVariants ? toPreviewSlots(props.components) : undefined;
 
   const contentProps = {
     ...props.contentProps,
