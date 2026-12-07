@@ -248,6 +248,25 @@ so this hook simply passes props through.
 type ReturnValue = UseCodeFallbackResult;
 ```
 
+### useContentLoading
+
+Whether the nearest `CodeHighlighter` is showing its loading fallback.
+
+The highlighter renders its `ContentLoading` and its `Content` in the same
+place, so one component given as both stays mounted when the content is
+ready, keeping its state, where two different components replace each
+other. That component tells the two apart with this hook: render the parts
+that need the content's data (and call `useCodeFallback(props)` from the
+part that draws the loading code) only on its side of the swap.
+
+`false` outside a highlighter.
+
+**useContentLoading Return Value:**
+
+```tsx
+type ReturnValue = boolean;
+```
+
 ## Additional Types
 
 ### UseCodeFallbackResult
@@ -1463,5 +1482,5 @@ type VariantSource = string | HastRoot | { hastJson: string } | { hastCompressed
 
 ## Export Groups
 
-- `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `mergeComments`, `CodeHighlighter`
+- `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `useContentLoading`, `mergeComments`, `CodeHighlighter`
 - `CodeHighlighterTypes`: `Components`, `Transforms`, `ExternalImportItem`, `Externals`, `HastRoot`, `VariantSource`, `VariantExtraFiles`, `VariantCode`, `Code`, `CollapseMap`, `ControlledVariantExtraFiles`, `ControlledVariantCode`, `ControlledCode`, `ContentProps`, `Fallbacks`, `ContentLoadingFile`, `ContentLoadingVariant`, `BaseContentLoadingProps`, `ContentLoadingProps`, `LoadCodeMeta`, `LoadVariantMeta`, `LoadSource`, `TransformSource`, `ParseSource`, `SourceTransformer`, `SourceTransformers`, `SourceComments`, `SourceEnhancer`, `SourceEnhancers`, `SourceEnhancerFunction`, `SourceEnhancerObject`, `SyncSourceEnhancerObject`, `LoadFileOptions`, `LoadVariantOptions`, `LoadFallbackCodeOptions`, `CodeIdentityProps`, `CodeContentProps`, `CodeLoadingProps`, `CodeFunctionProps`, `CodeRenderingProps`, `CodeClientRenderingProps`, `CodeHighlighterBaseProps`, `CodeHighlighterClientProps`, `CodeHighlighterProps`

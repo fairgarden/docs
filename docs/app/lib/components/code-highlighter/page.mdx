@@ -209,6 +209,45 @@ also hoists the fallback up to the client, where its text is the DEFLATE diction
 used to decompress the `hastCompressed` source; a `ContentLoading` component that
 doesn't call it will throw. See the demo above for the full pattern.
 
+**Keeping a preview mounted across the swap.** `CodeHighlighter` renders its
+`ContentLoading` and its `Content` in the same place, so when they are two components
+the content replaces the loading state, and anything both render (a live demo
+preview) mounts again and loses its state. Pass one component as both, and it stays
+mounted when the content is ready. It tells the two states apart with
+`useContentLoading()`, rendering the loading code (the part that calls
+`useCodeFallback(props)`) only while that returns `true`, and the parts that need the
+content's data, such as `useDemo`, only once it returns `false`:
+
+```tsx
+import { useCodeFallback, useContentLoading } from '@fairgarden/docs/CodeHighlighter';
+import { useDemo } from '@fairgarden/docs/useDemo';
+
+// Given as both `Content` and `ContentLoading`.
+function Demo(props) {
+  const loading = useContentLoading();
+  // The initial variant's component while loading; the loaded side reports
+  // the selected one. The same component type keeps the same instance.
+  const [component, setComponent] = React.useState(props.component);
+  return (
+    <div>
+      <div className="demo-component">{component}</div>
+      {loading ? <LoadingCode {...props} /> : <Code {...props} onComponent={setComponent} />}
+    </div>
+  );
+}
+
+function LoadingCode(props) {
+  const { source } = useCodeFallback(props);
+  return <pre>{source && hastToJsx(source)}</pre>;
+}
+
+function Code({ onComponent, ...props }) {
+  const demo = useDemo(props);
+  React.useEffect(() => onComponent(demo.component), [demo.component, onComponent]);
+  return <pre>{demo.selectedFile}</pre>;
+}
+```
+
 ---
 
 import { DemoCodeHighlighterDemoFallbackAllFiles } from './demos/demo-fallback-all-files';

@@ -17,6 +17,8 @@ import type { CodeContext as CodeContextValue } from '../CodeProvider/CodeContex
 import { CodeControllerContext } from '../CodeControllerContext';
 import { CodeHighlighterClient } from './CodeHighlighterClient';
 import { CodeHighlighterContext } from './CodeHighlighterContext';
+import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
+import { useContentLoading } from './ContentLoadingContext';
 import { useCodeFallback } from './useCodeFallback';
 import * as resolveFallbackCriticalModule from './resolveFallbackCritical';
 import type { Code, ContentLoadingProps } from './types';
@@ -353,5 +355,142 @@ describe('CodeHighlighterClient refresh', () => {
     await waitFor(() =>
       expect(loadIsomorphicCodeVariant.mock.calls.length).toBeGreaterThan(callsBefore),
     );
+  });
+});
+
+describe('CodeHighlighterClient swaps in place', () => {
+  /** The loading side's code: the part that must call useCodeFallback. */
+  function LoadingCode(props: ContentLoadingProps<{}>) {
+    useCodeFallback(props);
+    return null;
+  }
+
+  /**
+   * One component given as both ContentLoading and Content. It counts its
+   * mounts and keeps an instance id in state, so a remount shows as a new id.
+   */
+  function makeBoth() {
+    let mounts = 0;
+    let nextId = 0;
+    const sides: string[] = [];
+    function Both(props: Partial<ContentLoadingProps<{}>>) {
+      const loading = useContentLoading();
+      const [id] = React.useState(() => {
+        nextId += 1;
+        return nextId;
+      });
+      React.useEffect(() => {
+        mounts += 1;
+      }, []);
+      React.useEffect(() => {
+        sides.push(loading ? 'loading' : 'content');
+      }, [loading]);
+      return (
+        <div data-testid="both" data-side={loading ? 'loading' : 'content'} data-id={id}>
+          {loading ? <LoadingCode {...(props as ContentLoadingProps<{}>)} /> : null}
+        </div>
+      );
+    }
+    return { Both, mounts: () => mounts, sides };
+  }
+
+  it('keeps one component given as both ContentLoading and Content mounted across the swap', async () => {
+    const { Both, mounts, sides } = makeBoth();
+    render(
+      <CodeHighlighterClient
+        variants={['Default']}
+        precompute={readyCode}
+        enhanceAfter="init"
+        fallback={<Both component={null} />}
+      >
+        <Both />
+      </CodeHighlighterClient>,
+    );
+    await waitFor(() => expect(screen.getByTestId('both').dataset.side).toBe('content'));
+    // It showed the loading side first, then the content side, as one instance:
+    // its state survived the swap, and it mounted once.
+    expect(sides).toEqual(['loading', 'content']);
+    expect(screen.getByTestId('both').dataset.id).toBe('1');
+    expect(mounts()).toBe(1);
+  });
+
+  it('still replaces a ContentLoading with a different Content component', async () => {
+    let loadingMounted = false;
+    let loadingUnmounted = false;
+    function TrackedLoading(props: ContentLoadingProps<{}>) {
+      useCodeFallback(props);
+      React.useEffect(() => {
+        loadingMounted = true;
+        return () => {
+          loadingUnmounted = true;
+        };
+      }, []);
+      return <div data-testid="loading">loading</div>;
+    }
+    render(
+      <CodeHighlighterClient
+        variants={['Default']}
+        precompute={readyCode}
+        enhanceAfter="init"
+        fallback={<TrackedLoading component={null} />}
+      >
+        <Content />
+      </CodeHighlighterClient>,
+    );
+    await screen.findByTestId('content');
+    expect(screen.queryByTestId('loading')).toBeNull();
+    expect(loadingMounted).toBe(true);
+    expect(loadingUnmounted).toBe(true);
+  });
+
+  it('reports false from useContentLoading outside a highlighter', () => {
+    const { result } = renderHook(() => useContentLoading());
+    expect(result.current).toBe(false);
+  });
+
+  it('passes the outer CodeHighlighterContext through to the loading side', () => {
+    const outer = { url: 'outer' } as unknown as React.ContextType<typeof CodeHighlighterContext>;
+    let seen: unknown = 'unset';
+    function Probe(props: ContentLoadingProps<{}>) {
+      useCodeFallback(props);
+      const value = React.useContext(CodeHighlighterContext);
+      React.useEffect(() => {
+        seen = value;
+      }, [value]);
+      return null;
+    }
+    render(
+      <CodeHighlighterContext.Provider value={outer}>
+        <CodeHighlighterClient
+          variants={['Default']}
+          precompute={readyCode}
+          fallback={<Probe component={null} />}
+        >
+          <Content />
+        </CodeHighlighterClient>
+      </CodeHighlighterContext.Provider>,
+    );
+    expect(seen).toBe(outer);
+  });
+
+  it('passes the outer CodeHighlighterFallbackContext through to the content side', async () => {
+    const outer = {};
+    let seen: unknown = 'unset';
+    function Probe() {
+      const value = React.useContext(CodeHighlighterFallbackContext);
+      React.useEffect(() => {
+        seen = value;
+      }, [value]);
+      return <div data-testid="content">content</div>;
+    }
+    render(
+      <CodeHighlighterFallbackContext.Provider value={outer}>
+        <CodeHighlighterClient variants={['Default']} precompute={readyCode}>
+          <Probe />
+        </CodeHighlighterClient>
+      </CodeHighlighterFallbackContext.Provider>,
+    );
+    await screen.findByTestId('content');
+    expect(seen).toBe(outer);
   });
 });
