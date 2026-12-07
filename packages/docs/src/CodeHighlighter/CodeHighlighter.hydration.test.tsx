@@ -372,6 +372,57 @@ describe('CodeHighlighter hydration', () => {
     });
   });
 
+  describe('an async enhancer that changes the lines already on screen', () => {
+    // Runs first, so the async enhancer gets the tree that is on screen while it works.
+    const keepTree: SourceEnhancer = { sync: true, enhance: (root) => root };
+
+    /**
+     * Marks every line in place and returns the same root, once `release` is called,
+     * so the test can let the highlighted lines render first.
+     */
+    function createMarkLines() {
+      let release: () => void = () => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const markLines: SourceEnhancer = async (root) => {
+        await released;
+        for (const frame of root.children) {
+          if (frame.type === 'element') {
+            for (const line of frame.children) {
+              if (line.type === 'element' && line.properties.className === 'line') {
+                line.properties.dataMarked = true;
+              }
+            }
+          }
+        }
+        return root;
+      };
+      return { markLines, release: () => release() };
+    }
+
+    it('renders the changed lines', async () => {
+      const { markLines, release } = createMarkLines();
+      const result = await serveThenHydrate(
+        await createInlinePage({ code: longCode, provider: [keepTree, markLines] }),
+        { server: 'loaded', client: 'loaded' },
+        [],
+      );
+      // The highlighted lines are on screen before the enhancer changes them.
+      await vi.waitFor(() => {
+        expect(result.hydratedPre?.querySelector('.line span')).not.toBeNull();
+      });
+
+      await React.act(async () => {
+        release();
+      });
+
+      await vi.waitFor(() => {
+        expect(result.hydratedPre?.querySelector('.line[data-marked]')).not.toBeNull();
+      });
+    });
+  });
+
   describe('the loading fallback of a CodeHighlighter rendered on the client', () => {
     /** Paints the fallback frames the server prepared. */
     function FallbackLoading(props: ContentLoadingProps<object>) {

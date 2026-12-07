@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Root as HastRoot } from 'hast';
+import type { Element as HastElement, Root as HastRoot } from 'hast';
 import { decodeHastSource } from '../pipeline/loadIsomorphicCodeVariant/decodeHastSource';
 import type {
   HastRoot as RecordedHastRoot,
@@ -19,6 +19,30 @@ import {
   recordEnhancerApplied,
   shouldSkipEnhancer,
 } from '../pipeline/loadIsomorphicCodeVariant/runSourceEnhancers';
+
+/** Copies an element and every element under it, each with a new `children` array. */
+function copyElement(element: HastElement): HastElement {
+  return {
+    ...element,
+    children: element.children.map((child) =>
+      child.type === 'element' ? copyElement(child) : child,
+    ),
+  };
+}
+
+/**
+ * Copies a tree's root, elements and `children` arrays, and keeps every other value
+ * (text nodes, properties, or a handler an enhancer put in the tree) as it is. An
+ * async enhancer can change, in place, the tree that is already on screen, and
+ * `<Pre>` caches each frame's rendered output by its `children` array, so only new
+ * arrays render the change. Unlike `structuredClone`, it never throws.
+ */
+function copyTreeStructure(root: HastRoot): HastRoot {
+  return {
+    ...root,
+    children: root.children.map((child) => (child.type === 'element' ? copyElement(child) : child)),
+  };
+}
 
 /**
  * Applies enhancers sequentially to a HAST root, starting from a given index.
@@ -321,16 +345,11 @@ export function useSourceEnhancing({
           asyncStartIndex + 1,
         );
         if (!cancelled) {
-          setState((previous) => ({
-            // An async enhancer can mutate and return the root that is already shown
-            // (the sync enhancers' result). Consumers memoize on the source's
-            // identity, and `<Pre>` stays mounted, so give it a new one. A shallow
-            // copy is enough for that, and a deep copy would throw on values it can't
-            // copy, such as a handler an enhancer put in the tree.
-            enhancedSource: final === previous.enhancedSource ? { ...final } : final,
-            asyncWork: null,
-            deferred: false,
-          }));
+          // The result can share nodes with the tree on screen (the sync enhancers'
+          // result, which the async one received) and change them in place, while
+          // `<Pre>` stays mounted and caches by identity. Copy its structure, so every
+          // part of it renders again.
+          setState({ enhancedSource: copyTreeStructure(final), asyncWork: null, deferred: false });
         }
       } catch (error) {
         // A rejected async enhancer must not strand `asyncWork` non-null forever.
