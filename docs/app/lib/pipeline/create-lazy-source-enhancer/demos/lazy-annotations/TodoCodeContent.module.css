@@ -1,0 +1,12 @@
+.code {
+  padding: 12px 0;
+  border: 1px solid #e4e1ec;
+  border-radius: 8px;
+}
+
+/* Lines the lazily loaded `markTodos` enhancer marked. */
+.code :global(.line[data-todo]) {
+  background: #ebe4ff;
+  margin: 0 -6px;
+  padding: 0 6px;
+}

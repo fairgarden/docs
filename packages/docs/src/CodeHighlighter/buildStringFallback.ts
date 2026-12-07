@@ -4,6 +4,7 @@ import { buildRootFallback } from './fallbackFormat';
 import type { FallbackNode } from './fallbackFormat';
 import { parsePlainText } from '../pipeline/parseSource';
 import {
+  isPromiseLike,
   isSyncEnhancer,
   recordEnhancerApplied,
   shouldSkipEnhancer,
@@ -18,14 +19,6 @@ export interface StringFallbackResult {
   focusedLines: number;
   /** Whether the enhanced frame structure has hidden content to expand into. */
   collapsible: boolean;
-}
-
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { then?: unknown }).then === 'function'
-  );
 }
 
 /**

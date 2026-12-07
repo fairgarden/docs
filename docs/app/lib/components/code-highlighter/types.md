@@ -50,7 +50,7 @@ never reaches the path that renders precomputed content.
 | loadVariantMeta         | `LoadVariantMeta`                              | -         | Function to load specific variant metadata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | precompute              | `Code`                                         | -         | Pre-computed code data from build-time optimization                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | slug                    | `string`                                       | -         | URL-friendly identifier for deep linking and navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| sourceEnhancers         | `SourceEnhancers`                              | -         | Array of source enhancers that run after parsing to enhance the HAST tree                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| sourceEnhancers         | `SourceEnhancers`                              | -         | Source enhancers that run after parsing to enhance the HAST tree. The server&#xA;loader runs them all. The loading fallback runs them in order until the first one&#xA;that isn't `sync`, even when `CodeHighlighter` renders as a server component: it&#xA;can't tell that render from the server render of a client tree, which hydrates.&#xA;Put `sync` enhancers first.                                                                                                                                                 |
 | sourceParser            | `Promise<ParseSource>`                         | -         | Promise resolving to a source parser for syntax highlighting                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | sourceTransformers      | `SourceTransformers`                           | -         | Array of source transformers for code processing (e.g., TypeScript to JavaScript)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | url                     | `string`                                       | -         | Source URL where the code content originates from                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -384,7 +384,13 @@ type CodeFunctionProps = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to .
@@ -506,7 +512,13 @@ type CodeHighlighterBaseProps<T extends {}> = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to .
@@ -732,7 +744,13 @@ type CodeHighlighterProps<T extends {}> = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to .
@@ -1059,7 +1077,13 @@ type LoadFallbackCodeOptions = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /** Static variant names that should be fetched at runtime */
   variants?: string[];
@@ -1155,7 +1179,13 @@ type LoadVariantOptions = {
   loadVariantMeta?: LoadVariantMeta;
   /** Array of source transformers for code processing (e.g., TypeScript to JavaScript) */
   sourceTransformers?: SourceTransformers;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
 };
 ```

@@ -10,7 +10,8 @@ import { createLazySourceEnhancer } from '../createLazySourceEnhancer/createLazy
 // holds.
 //
 // Must stay light: the heavy module is reached exclusively through the dynamic
-// `import()` below, and `createLazySourceEnhancer` imports only types.
+// `import()` below, and `createLazySourceEnhancer` imports only types and the small
+// enhancer helpers from `runSourceEnhancers`.
 
 // Stable name — MUST match `enhanceCodeEmphasis.name` so a precomputed
 // HAST that recorded the eager enhancer is correctly skipped by this wrapper

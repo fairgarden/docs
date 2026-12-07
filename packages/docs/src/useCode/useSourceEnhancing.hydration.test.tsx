@@ -11,7 +11,7 @@
 import * as React from 'react';
 import * as ReactDOMServer from 'react-dom/server';
 import * as ReactDOMClient from 'react-dom/client';
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, onTestFinished, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import type { Element as HastElement } from 'hast';
 import { useSourceEnhancing } from './useSourceEnhancing';
@@ -127,6 +127,12 @@ async function serveThenHydrate(
   const container = document.createElement('div');
   container.innerHTML = toServerHtml(createBlock());
   document.body.append(container);
+  let root: ReactDOMClient.Root | undefined;
+  // Unmount when the test finishes, even when an assertion fails first.
+  onTestFinished(() => {
+    React.act(() => root?.unmount());
+    container.remove();
+  });
 
   await setLazyEnhancer(lazyEnhancer.client, enhancer);
   const serverFrameTypes = getFrameTypesInDom(container);
@@ -136,7 +142,6 @@ async function serveThenHydrate(
   const consoleError = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     hydrationErrors.push(args.map(String).join(' '));
   });
-  let root: ReactDOMClient.Root | undefined;
   try {
     await React.act(async () => {
       root = ReactDOMClient.hydrateRoot(
@@ -155,10 +160,6 @@ async function serveThenHydrate(
     clientRenderCount: clientRenders.length,
     hydrationErrors,
     container,
-    unmount: () => {
-      React.act(() => root?.unmount());
-      container.remove();
-    },
   };
 }
 
@@ -180,7 +181,6 @@ describe('useSourceEnhancing', () => {
 
       expect(result.hydrationErrors).toEqual([]);
       expect(result.firstClientFrameTypes).toEqual(result.serverFrameTypes);
-      result.unmount();
     });
 
     it('hydrates without a mismatch when only the server has the enhancer loaded', async () => {
@@ -191,7 +191,6 @@ describe('useSourceEnhancing', () => {
 
       expect(result.hydrationErrors).toEqual([]);
       expect(result.firstClientFrameTypes).toEqual(result.serverFrameTypes);
-      result.unmount();
     });
 
     it('server-renders the same markup whether or not the server has the enhancer loaded', async () => {
@@ -212,7 +211,6 @@ describe('useSourceEnhancing', () => {
 
       expect(result.serverFrameTypes).toEqual(plainFrames);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
-      result.unmount();
     });
 
     it('applies the enhancer once it loads when the client has it cold', async () => {
@@ -224,7 +222,6 @@ describe('useSourceEnhancing', () => {
       await vi.waitFor(() => {
         expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
       });
-      result.unmount();
     });
 
     it('hydrates without a mismatch when a sync enhancer before it drops the recorded names', async () => {
@@ -253,7 +250,6 @@ describe('useSourceEnhancing', () => {
 
       expect(result.hydrationErrors).toEqual([]);
       expect(result.firstClientFrameTypes).toEqual(result.serverFrameTypes);
-      result.unmount();
     });
 
     it('never runs the enhancer for a source that already recorded it', async () => {
@@ -282,7 +278,6 @@ describe('useSourceEnhancing', () => {
       expect(result.serverFrameTypes).toEqual(enhancedFrames);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
       expect(lazyEnhancer.enhance).not.toHaveBeenCalled();
-      result.unmount();
     });
   });
 
@@ -320,7 +315,6 @@ describe('useSourceEnhancing', () => {
       expect(result.firstClientFrameTypes).toEqual(result.serverFrameTypes);
       // Enhanced right after hydration.
       expect(getFrameTypesInDom(result.container)).toEqual(['highlighted']);
-      result.unmount();
     });
 
     it('hydrates without a mismatch when only the server has the enhancer loaded', async () => {
@@ -336,7 +330,6 @@ describe('useSourceEnhancing', () => {
       await vi.waitFor(() => {
         expect(getFrameTypesInDom(result.container)).toEqual(['highlighted']);
       });
-      result.unmount();
     });
   });
 
@@ -380,7 +373,6 @@ describe('useSourceEnhancing', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.firstClientFrameTypes).toEqual(result.serverFrameTypes);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
-      result.unmount();
     });
 
     it('hydrates without a mismatch when only the server has it loaded', async () => {
@@ -395,14 +387,12 @@ describe('useSourceEnhancing', () => {
       await vi.waitFor(() => {
         expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
       });
-      result.unmount();
     });
   });
 
   describe('renders after hydration', () => {
     async function countClientPasses(createBlock: typeof createCountedBlock) {
       const result = await serveThenHydrate(createBlock, { server: 'loaded', client: 'loaded' });
-      result.unmount();
       return result.clientRenderCount;
     }
 
@@ -458,7 +448,6 @@ describe('useSourceEnhancing', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.serverFrameTypes).toEqual(plainFrames);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
-      result.unmount();
     });
 
     it('runs an object without sync right after hydration, not in the server render', async () => {
@@ -477,7 +466,6 @@ describe('useSourceEnhancing', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.serverFrameTypes).toEqual(plainFrames);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
-      result.unmount();
     });
 
     it('holds back a sync enhancer that comes after one that is not sync', async () => {
@@ -497,7 +485,6 @@ describe('useSourceEnhancing', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.serverFrameTypes).toEqual(plainFrames);
       expect(getFrameTypesInDom(result.container)).toEqual(enhancedFrames);
-      result.unmount();
     });
 
     it('runs a sync object in the server render', () => {

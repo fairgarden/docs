@@ -703,7 +703,13 @@ export interface CodeFunctionProps {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to {@link LoadFileOptions.urlPrefix}.

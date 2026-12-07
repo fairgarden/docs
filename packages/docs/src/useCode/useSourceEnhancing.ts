@@ -14,16 +14,11 @@ import { useIsHydrated } from '../CodeHighlighter/useIsHydrated';
 import {
   callEnhancer,
   getEnhancerName,
+  isPromiseLike,
   isSyncEnhancer,
   recordEnhancerApplied,
   shouldSkipEnhancer,
 } from '../pipeline/loadIsomorphicCodeVariant/runSourceEnhancers';
-
-// Safety-net deadline (ms) for the async enhancer pass. A client-side enhancer that
-// REJECTS or HANGS would otherwise leave `asyncWork` non-null forever — keeping
-// `isEnhancing` true until a full page reload. On failure/timeout we settle to the
-// already sync-enhanced result so `isEnhancing` drops.
-const ENHANCER_TIMEOUT_MS = 10_000;
 
 /**
  * Applies enhancers sequentially to a HAST root, starting from a given index.
@@ -39,8 +34,8 @@ async function applyEnhancersFrom(
   startIndex: number,
 ): Promise<HastRoot> {
   let current = source;
-  for (let i = startIndex; i < enhancers.length; i += 1) {
-    const enhancer = enhancers[i];
+  for (let index = startIndex; index < enhancers.length; index += 1) {
+    const enhancer = enhancers[index];
     if (shouldSkipEnhancer(current, enhancer)) {
       continue;
     }
@@ -150,8 +145,8 @@ function computeEnhanceState(
   let current: HastRoot = decoded;
   // The tree the enhancers ran on so far, or `undefined` while none has.
   let enhanced: HastRoot | undefined;
-  for (let i = 0; i < sourceEnhancers.length; i += 1) {
-    const enhancer = sourceEnhancers[i];
+  for (let index = 0; index < sourceEnhancers.length; index += 1) {
+    const enhancer = sourceEnhancers[index];
     if (shouldSkipEnhancer(current, enhancer)) {
       continue;
     }
@@ -162,15 +157,18 @@ function computeEnhanceState(
       current = structuredClone(current) as HastRoot;
     }
     const result = callEnhancer(enhancer, current, comments, name);
-    if (result instanceof Promise) {
+    // Any thenable, not only a native promise: one from another realm or a promise
+    // library would otherwise render as if it were the tree.
+    if (isPromiseLike(result)) {
       return {
         enhancedSource: enhanced ?? source,
         asyncWork: {
-          firstAsyncPromise: result.then((resolved) => {
+          firstAsyncPromise: (async () => {
+            const resolved = await result;
             recordEnhancerApplied(resolved, enhancer);
             return resolved;
-          }),
-          asyncStartIndex: i,
+          })(),
+          asyncStartIndex: index,
         },
         deferred: false,
       };
@@ -296,8 +294,9 @@ export function useSourceEnhancing({
     let cancelled = false;
 
     // Clear `asyncWork` (keeping whatever enhanced source we already have) so
-    // `isEnhancing` drops. Used by the failure and timeout paths below — without it a
-    // rejected/hung enhancer would report itself enhancing forever.
+    // `isEnhancing` drops. Used when an enhancer rejects — without it, a rejected
+    // enhancer would report itself enhancing forever. A slow one is simply awaited:
+    // its result applies whenever it arrives.
     const settleWithCurrent = () => {
       if (!cancelled) {
         setState((previous) => ({
@@ -307,10 +306,6 @@ export function useSourceEnhancing({
         }));
       }
     };
-
-    // Safety net for a hung enhancer (a promise that never settles): force-settle after
-    // the deadline so `isEnhancing` doesn't stay true until a reload.
-    const timer = setTimeout(settleWithCurrent, ENHANCER_TIMEOUT_MS);
 
     async function continueEnhancing() {
       try {
@@ -329,8 +324,10 @@ export function useSourceEnhancing({
           setState((previous) => ({
             // An async enhancer can mutate and return the root that is already shown
             // (the sync enhancers' result). Consumers memoize on the source's
-            // identity, and `<Pre>` stays mounted, so give it a new one.
-            enhancedSource: final === previous.enhancedSource ? structuredClone(final) : final,
+            // identity, and `<Pre>` stays mounted, so give it a new one. A shallow
+            // copy is enough for that, and a deep copy would throw on values it can't
+            // copy, such as a handler an enhancer put in the tree.
+            enhancedSource: final === previous.enhancedSource ? { ...final } : final,
             asyncWork: null,
             deferred: false,
           }));
@@ -339,8 +336,6 @@ export function useSourceEnhancing({
         // A rejected async enhancer must not strand `asyncWork` non-null forever.
         console.error('Async source enhancer failed; settling with the current result.', error);
         settleWithCurrent();
-      } finally {
-        clearTimeout(timer);
       }
     }
 
@@ -348,7 +343,6 @@ export function useSourceEnhancing({
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
     };
   }, [state.asyncWork, sourceEnhancers, fileName, comments]);
 

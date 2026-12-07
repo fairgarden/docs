@@ -44,6 +44,16 @@ export const annotate: SourceEnhancer = {
 
 The loader can also resolve to a module whose default export is the enhancer, so `() => import('./annotate')` works when `annotate` is the default export.
 
+The demo below loads `markTodos`, an enhancer that marks the lines containing `TODO`, with `createLazySourceEnhancer`. The lazy enhancer isn't `sync`, so the lines are marked right after hydration, once its module has loaded.
+
+import { DemoLazyAnnotations } from './demos/lazy-annotations';
+
+<DemoLazyAnnotations.Title />
+
+<DemoLazyAnnotations />
+
+[See Demo](./demos/lazy-annotations/)
+
 ## Enhancer Names
 
 The first argument is required: the `name` of the enhancer the loader resolves to. The lazy enhancer carries it from the start:

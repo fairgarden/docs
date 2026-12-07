@@ -16,6 +16,19 @@ function getAppliedEnhancers(root: HastRoot): string[] {
 }
 
 /**
+ * Whether an enhancer's result is a promise to wait for. Checks for a `then` method
+ * rather than `instanceof Promise`, so a promise from another realm or a promise
+ * library counts too.
+ */
+export function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === 'function'
+  );
+}
+
+/**
  * The name an enhancer records on the trees it enhances: an object's `name`, or a
  * plain function's deprecated `enhancerName`. `undefined` for an unnamed enhancer.
  */

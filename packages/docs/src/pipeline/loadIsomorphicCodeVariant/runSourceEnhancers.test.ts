@@ -4,6 +4,7 @@ import {
   applyEnhancers,
   callEnhancer,
   getEnhancerName,
+  isPromiseLike,
   isSyncEnhancer,
   recordEnhancerApplied,
   shouldSkipEnhancer,
@@ -96,6 +97,19 @@ describe('runSourceEnhancers', () => {
       const enhancer = Object.assign(append('!'), { enhancerSync: true });
 
       expect(isSyncEnhancer(enhancer as SourceEnhancer)).toBe(false);
+    });
+  });
+
+  describe('isPromiseLike', () => {
+    it('is true for a native promise and for any thenable', () => {
+      expect(isPromiseLike(Promise.resolve(makeRoot()))).toBe(true);
+      expect(isPromiseLike({ then: () => {} })).toBe(true);
+    });
+
+    it('is false for a root and for values without a then method', () => {
+      expect(isPromiseLike(makeRoot())).toBe(false);
+      expect(isPromiseLike(null)).toBe(false);
+      expect(isPromiseLike({ then: 'not a function' })).toBe(false);
     });
   });
 

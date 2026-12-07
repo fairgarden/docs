@@ -11,7 +11,7 @@
 import * as React from 'react';
 import * as ReactDOMServer from 'react-dom/server';
 import * as ReactDOMClient from 'react-dom/client';
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, onTestFinished, vi } from 'vitest';
 import { CodeHighlighter } from './CodeHighlighter';
 import { CodeHighlighterClient } from './CodeHighlighterClient';
 import { useCodeFallback } from './useCodeFallback';
@@ -169,6 +169,12 @@ async function serveThenHydrate(
   const container = document.createElement('div');
   container.innerHTML = toServerHtml(page);
   document.body.append(container);
+  let root: ReactDOMClient.Root | undefined;
+  // Unmount when the test finishes, even when an assertion fails first.
+  onTestFinished(() => {
+    React.act(() => root?.unmount());
+    container.remove();
+  });
   const server = readCode(container);
   const serverPre = container.querySelector('pre');
 
@@ -177,7 +183,6 @@ async function serveThenHydrate(
   const consoleError = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     hydrationErrors.push(args.map(String).join(' '));
   });
-  let root: ReactDOMClient.Root | undefined;
   try {
     await React.act(async () => {
       root = ReactDOMClient.hydrateRoot(container, page, {
@@ -200,10 +205,6 @@ async function serveThenHydrate(
     serverPre,
     hydratedPre: container.querySelector('pre'),
     hydrationErrors,
-    unmount: () => {
-      React.act(() => root?.unmount());
-      container.remove();
-    },
   };
 }
 
@@ -219,7 +220,6 @@ describe('CodeHighlighter hydration', () => {
       // The provider's emphasis enhancer runs right after hydration.
       expect(result.server.frameTypes).toEqual([null]);
       expect(result.hydrated.frameTypes).toEqual(['focus']);
-      result.unmount();
     });
 
     it('hydrates without a mismatch when only the server has the lazy enhancer loaded', async () => {
@@ -231,7 +231,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.server.frameTypes).toEqual([null]);
       expect(result.hydrated.frameTypes).toEqual(['focus']);
-      result.unmount();
     });
 
     it('server-renders the same markup whether or not the server has the lazy enhancer loaded', async () => {
@@ -255,7 +254,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrated.frameTypes).toEqual(['focus']);
       expect(result.hydratedPre).not.toBeNull();
       expect(result.hydratedPre).toBe(result.serverPre);
-      result.unmount();
     });
 
     it('keeps the server-rendered code block when the emphasis loads after hydration', async () => {
@@ -267,7 +265,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrated.frameTypes).toEqual(['focus']);
       expect(result.hydratedPre).not.toBeNull();
       expect(result.hydratedPre).toBe(result.serverPre);
-      result.unmount();
     });
   });
 
@@ -281,7 +278,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.server.frameTypes).toEqual(['focus']);
       expect(result.hydrated.frameTypes).toEqual(['focus']);
-      result.unmount();
     });
 
     it('never runs the lazy enhancer on the client', async () => {
@@ -300,7 +296,6 @@ describe('CodeHighlighter hydration', () => {
 
       expect(result.hydrationErrors).toEqual([]);
       expect(lazyEnhancer.enhance).not.toHaveBeenCalled();
-      result.unmount();
     });
   });
 
@@ -317,7 +312,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.server.focusedLines).toBe('30');
       expect(result.hydrated.focusedLines).toBe('30');
-      result.unmount();
     });
   });
 
@@ -334,7 +328,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.server).toMatchObject({ frameTypes: [null], focusedLines: '40' });
       expect(result.hydrated).toMatchObject({ frameTypes: [null], focusedLines: '40' });
-      result.unmount();
     });
   });
 
@@ -364,7 +357,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.hydrated.frameTypes).toEqual(['focus']);
       expect(result.hydrated.frameDescriptions).toEqual(['described']);
-      result.unmount();
     });
 
     it('hydrates without a mismatch when only the server has it loaded, then runs it', async () => {
@@ -377,7 +369,6 @@ describe('CodeHighlighter hydration', () => {
       expect(result.hydrationErrors).toEqual([]);
       expect(result.hydrated.frameTypes).toEqual(['focus']);
       expect(result.hydrated.frameDescriptions).toEqual(['described']);
-      result.unmount();
     });
   });
 
@@ -411,14 +402,12 @@ describe('CodeHighlighter hydration', () => {
       const result = await serveThenHydrate(page, { server: 'not loaded', client: 'loaded' });
 
       expect(result.hydrationErrors).toEqual([]);
-      result.unmount();
     });
 
     it('hydrates without a mismatch when only the server has the lazy enhancer loaded', async () => {
       const result = await serveThenHydrate(page, { server: 'loaded', client: 'not loaded' });
 
       expect(result.hydrationErrors).toEqual([]);
-      result.unmount();
     });
   });
 });

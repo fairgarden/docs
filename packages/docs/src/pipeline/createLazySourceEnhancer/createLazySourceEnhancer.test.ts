@@ -104,6 +104,37 @@ describe('createLazySourceEnhancer', () => {
     expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
   });
 
+  describe('loading something that is not an enhancer', () => {
+    it('rejects with an error naming the lazy enhancer when the module has no default export', async () => {
+      const moduleWithoutDefault = {} as { default: SourceEnhancer };
+      const enhancer = createLazySourceEnhancer('countPass', async () => moduleWithoutDefault);
+
+      await expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).rejects.toThrow(
+        'createLazySourceEnhancer: "countPass" loaded neither a source enhancer nor a module whose default export is one',
+      );
+    });
+
+    it('uses the default export of a module that also exports an enhance function', async () => {
+      const namedEnhance = vi.fn(countLines);
+      const moduleNamespace = { enhance: namedEnhance, default: countPass };
+      const enhancer = createLazySourceEnhancer('countPass', async () => moduleNamespace);
+
+      expect(await enhancer.enhance(makeRoot(), undefined, 'a.ts')).toEqual(countLines(makeRoot()));
+      expect(namedEnhance).not.toHaveBeenCalled();
+    });
+
+    it("doesn't take a module namespace with a named enhance export for the enhancer", async () => {
+      const moduleNamespace = Object.defineProperty({ enhance: countLines }, Symbol.toStringTag, {
+        value: 'Module',
+      });
+      const enhancer = createLazySourceEnhancer('countPass', async () => moduleNamespace);
+
+      await expect(enhancer.enhance(makeRoot(), undefined, 'a.ts')).rejects.toThrow(
+        'loaded neither a source enhancer nor a module whose default export is one',
+      );
+    });
+  });
+
   describe('loading an enhancer written as a plain function', () => {
     const countPassFunction: SourceEnhancerFunction = (root) => countLines(root);
 

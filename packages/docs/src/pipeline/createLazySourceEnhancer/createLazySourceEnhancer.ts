@@ -10,6 +10,36 @@ import { callEnhancer, getEnhancerName } from '../loadIsomorphicCodeVariant/runS
  */
 export type LoadSourceEnhancer = () => Promise<SourceEnhancer | { default: SourceEnhancer }>;
 
+/** Whether `value` is a source enhancer: a function, or an object with an `enhance` function. */
+function isSourceEnhancer(value: unknown): value is SourceEnhancer {
+  return (
+    typeof value === 'function' ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as { enhance?: unknown }).enhance === 'function')
+  );
+}
+
+/**
+ * Picks the enhancer out of what `load` resolved to: the enhancer itself, or a
+ * module's default export. A module namespace is never taken for an enhancer object,
+ * even when it has a named `enhance` export. Throws, naming the lazy enhancer, when
+ * there is no enhancer to pick.
+ */
+function pickLoadedEnhancer(name: string, loaded: unknown): SourceEnhancer {
+  const isModule =
+    typeof loaded === 'object' &&
+    loaded !== null &&
+    ('default' in loaded || Object.prototype.toString.call(loaded) === '[object Module]');
+  const enhancer = isModule ? (loaded as { default?: unknown }).default : loaded;
+  if (!isSourceEnhancer(enhancer)) {
+    throw new Error(
+      `createLazySourceEnhancer: "${name}" loaded neither a source enhancer nor a module whose default export is one.`,
+    );
+  }
+  return enhancer;
+}
+
 /**
  * A source enhancer built by `createLazySourceEnhancer`. It isn't `sync`, since
  * whether it returns a promise depends on whether it has loaded yet.
@@ -80,6 +110,10 @@ export function createLazySourceEnhancer(
   // Bumped by `reset()`, so a load that started before it can't repopulate the cache.
   let generation = 0;
 
+  /**
+   * Loads the enhancer, or returns the load already in flight, so every caller shares
+   * one load. A failed load isn't cached: the next call tries again.
+   */
   function loadOnce(): Promise<SourceEnhancer> {
     if (loaded) {
       return Promise.resolve(loaded);
@@ -88,11 +122,7 @@ export function createLazySourceEnhancer(
       const loadGeneration = generation;
       loading = (async () => {
         try {
-          const result = await load();
-          // The enhancer itself (a function, or an object with `enhance`), or a module
-          // whose default export is the enhancer.
-          const enhancer =
-            typeof result === 'function' || 'enhance' in result ? result : result.default;
+          const enhancer = pickLoadedEnhancer(name, await load());
           const loadedName = getEnhancerName(enhancer);
           if (process.env.NODE_ENV !== 'production' && loadedName && loadedName !== name) {
             console.warn(
@@ -117,6 +147,7 @@ export function createLazySourceEnhancer(
     return loading;
   }
 
+  /** Loads the enhancer, then runs it. */
   async function enhanceOnceLoaded(
     root: HastRoot,
     comments: SourceComments | undefined,
@@ -126,6 +157,10 @@ export function createLazySourceEnhancer(
     return callEnhancer(enhancer, root, comments, fileName);
   }
 
+  /**
+   * Runs the loaded enhancer synchronously once it has loaded, and through a promise
+   * that loads it first before that.
+   */
   function enhanceLazily(
     root: HastRoot,
     comments: SourceComments | undefined,

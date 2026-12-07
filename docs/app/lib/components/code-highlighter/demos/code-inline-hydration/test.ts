@@ -78,11 +78,13 @@ test('server-renders the emphasis frames only for code that passes the enhancer 
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto(route);
+  try {
+    const page = await context.newPage();
+    await page.goto(route);
 
-  expect(await getFrameTypes(page.getByTestId('single'))).toEqual([null]);
-  expect(await getFrameTypes(page.getByTestId('files'))).toEqual(['focus']);
-
-  await context.close();
+    expect(await getFrameTypes(page.getByTestId('single'))).toEqual([null]);
+    expect(await getFrameTypes(page.getByTestId('files'))).toEqual(['focus']);
+  } finally {
+    await context.close();
+  }
 });

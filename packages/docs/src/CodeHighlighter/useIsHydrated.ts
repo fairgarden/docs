@@ -1,14 +1,16 @@
 import * as React from 'react';
 
-// Nothing changes after hydration, so there is nothing to subscribe to.
+/** Subscribes to nothing: nothing changes after hydration, so there is nothing to watch. */
 function subscribeToNothing(): () => void {
   return () => {};
 }
 
+/** The snapshot on the client outside hydration: hydrated. */
 function getHydratedSnapshot(): boolean {
   return true;
 }
 
+/** The snapshot while server rendering and hydrating: not hydrated yet. */
 function getNotHydratedSnapshot(): boolean {
   return false;
 }

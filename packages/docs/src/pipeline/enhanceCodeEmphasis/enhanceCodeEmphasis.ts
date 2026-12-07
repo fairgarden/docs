@@ -1,9 +1,5 @@
 import type { Element, ElementContent } from 'hast';
-import type {
-  HastRoot,
-  SourceComments,
-  SyncSourceEnhancerObject,
-} from '../../CodeHighlighter/types';
+import type { HastRoot, SourceComments } from '../../CodeHighlighter/types';
 import { getHastTextContent } from '../loadServerTypes/hastTypeUtils';
 import type {
   EmphasisMeta,
@@ -1448,6 +1444,18 @@ function reconcileLineAndFrameEmphasis(
 }
 
 /**
+ * The source enhancer `createEnhanceCodeEmphasis` returns, and `enhanceCodeEmphasis`
+ * is. It is `sync`, and always named `enhanceCodeEmphasis`, so a tree one of them ran
+ * on skips the others, including the lazy one `CodeProviderLazy` applies.
+ */
+export interface EmphasisSourceEnhancer {
+  name: 'enhanceCodeEmphasis';
+  sync: true;
+  /** Adds the emphasis frames to the tree, and returns it. */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
+}
+
+/**
  * Creates a source enhancer that adds emphasis to code lines based on `@highlight` comments
  * and restructures frames around highlighted regions.
  *
@@ -1503,7 +1511,7 @@ function reconcileLineAndFrameEmphasis(
  */
 export function createEnhanceCodeEmphasis(
   options: EnhanceCodeEmphasisOptions = {},
-): SyncSourceEnhancerObject {
+): EmphasisSourceEnhancer {
   const enhance = (root: HastRoot, comments: SourceComments | undefined): HastRoot => {
     // Helper: mark root as collapsible when hidden and visible emphasis frames coexist
     function markCollapsible(frameRanges: FrameRange[]) {
@@ -1656,4 +1664,4 @@ export function createEnhanceCodeEmphasis(
  * const enhancers = [enhanceCodeEmphasis];
  * ```
  */
-export const enhanceCodeEmphasis: SyncSourceEnhancerObject = createEnhanceCodeEmphasis();
+export const enhanceCodeEmphasis: EmphasisSourceEnhancer = createEnhanceCodeEmphasis();

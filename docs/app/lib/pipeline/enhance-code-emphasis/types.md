@@ -27,7 +27,7 @@ Supports five patterns:
 A `sync` source enhancer named `enhanceCodeEmphasis`
 
 ```tsx
-type ReturnValue = SyncSourceEnhancerObject;
+type ReturnValue = EmphasisSourceEnhancer;
 ```
 
 ## Additional Types
@@ -74,6 +74,21 @@ type EmphasisMeta = {
 };
 ```
 
+### EmphasisSourceEnhancer
+
+The source enhancer `createEnhanceCodeEmphasis` returns, and `enhanceCodeEmphasis`
+is. It is `sync`, and always named `enhanceCodeEmphasis`, so a tree one of them ran
+on skips the others, including the lazy one `CodeProviderLazy` applies.
+
+```typescript
+type EmphasisSourceEnhancer = {
+  name: 'enhanceCodeEmphasis';
+  sync: true;
+  /** Adds the emphasis frames to the tree, and returns it. */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
+};
+```
+
 ### enhanceCodeEmphasis
 
 Default source enhancer that adds emphasis to code lines based on `@highlight` comments.
@@ -81,15 +96,9 @@ Uses no padding frames by default. Use `createEnhanceCodeEmphasis` for configura
 
 ```typescript
 type enhanceCodeEmphasis = {
-  /**
-   * Stable identifier. The enhancer records it on the HAST root it enhances, as
-   * `data.appliedEnhancers`, and later passes skip it instead of running it again,
-   * so an enhancer the server already ran never runs again on the client. Unnamed
-   * enhancers always run.
-   */
-  name?: string;
+  name: 'enhanceCodeEmphasis';
   sync: true;
-  /** Enhances the tree. Returns the enhanced root (it can be the same object, mutated). */
+  /** Adds the emphasis frames to the tree, and returns it. */
   enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
 };
 ```
