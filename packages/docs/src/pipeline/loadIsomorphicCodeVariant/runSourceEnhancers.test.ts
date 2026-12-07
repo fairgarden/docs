@@ -101,15 +101,17 @@ describe('runSourceEnhancers', () => {
   });
 
   describe('isPromiseLike', () => {
-    it('is true for a native promise and for any thenable', () => {
+    it('is true for a native promise and for any thenable, callable ones included', () => {
       expect(isPromiseLike(Promise.resolve(makeRoot()))).toBe(true);
       expect(isPromiseLike({ then: () => {} })).toBe(true);
+      expect(isPromiseLike(Object.assign(() => {}, { then: () => {} }))).toBe(true);
     });
 
     it('is false for a root and for values without a then method', () => {
       expect(isPromiseLike(makeRoot())).toBe(false);
       expect(isPromiseLike(null)).toBe(false);
       expect(isPromiseLike({ then: 'not a function' })).toBe(false);
+      expect(isPromiseLike(() => {})).toBe(false);
     });
   });
 
