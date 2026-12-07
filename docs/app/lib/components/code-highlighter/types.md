@@ -50,7 +50,7 @@ never reaches the path that renders precomputed content.
 | loadVariantMeta         | `LoadVariantMeta`                              | -         | Function to load specific variant metadata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | precompute              | `Code`                                         | -         | Pre-computed code data from build-time optimization                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | slug                    | `string`                                       | -         | URL-friendly identifier for deep linking and navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| sourceEnhancers         | `SourceEnhancers`                              | -         | Array of source enhancers that run after parsing to enhance the HAST tree                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| sourceEnhancers         | `SourceEnhancers`                              | -         | Source enhancers that run after parsing to enhance the HAST tree. The server&#xA;loader runs them all. The loading fallback runs them in order until the first one&#xA;that isn't `sync`, even when `CodeHighlighter` renders as a server component: it&#xA;can't tell that render from the server render of a client tree, which hydrates.&#xA;Put `sync` enhancers first.                                                                                                                                                 |
 | sourceParser            | `Promise<ParseSource>`                         | -         | Promise resolving to a source parser for syntax highlighting                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | sourceTransformers      | `SourceTransformers`                           | -         | Array of source transformers for code processing (e.g., TypeScript to JavaScript)                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | url                     | `string`                                       | -         | Source URL where the code content originates from                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -171,10 +171,11 @@ Parses source code into a HAST tree with syntax highlighting.
 type ReturnValue = HastRoot;
 ```
 
-### SourceEnhancer
+### SourceEnhancerFunction
 
-Function that enhances a HAST root node, optionally using source comments for context.
-Enhancers run after parsing and before transforms are computed.
+A source enhancer written as a plain function. It returns the enhanced root (it can
+be the same object, mutated), or a promise of it. While server rendering and
+hydrating, `useCode` never runs it: it runs right after hydration.
 
 **Parameters:**
 
@@ -185,8 +186,6 @@ Enhancers run after parsing and before transforms are computed.
 | fileName  | `string`                      | -       | -           |
 
 **Return Value:**
-
-The enhanced HAST root node (can be the same object, mutated)
 
 ```tsx
 type ReturnValue = HastRoot | Promise<HastRoot>;
@@ -385,7 +384,13 @@ type CodeFunctionProps = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to .
@@ -507,7 +512,13 @@ type CodeHighlighterBaseProps<T extends {}> = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to .
@@ -733,7 +744,13 @@ type CodeHighlighterProps<T extends {}> = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /**
    * Optional URL-prefix rewrite forwarded to .
@@ -1060,7 +1077,13 @@ type LoadFallbackCodeOptions = {
   sourceTransformers?: SourceTransformers;
   /** Promise resolving to a source parser for syntax highlighting */
   sourceParser?: Promise<ParseSource>;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
   /** Static variant names that should be fetched at runtime */
   variants?: string[];
@@ -1156,7 +1179,13 @@ type LoadVariantOptions = {
   loadVariantMeta?: LoadVariantMeta;
   /** Array of source transformers for code processing (e.g., TypeScript to JavaScript) */
   sourceTransformers?: SourceTransformers;
-  /** Array of source enhancers that run after parsing to enhance the HAST tree */
+  /**
+   * Source enhancers that run after parsing to enhance the HAST tree. The server
+   * loader runs them all. The loading fallback runs them in order until the first one
+   * that isn't `sync`, even when `CodeHighlighter` renders as a server component: it
+   * can't tell that render from the server render of a client tree, which hydrates.
+   * Put `sync` enhancers first.
+   */
   sourceEnhancers?: SourceEnhancers;
 };
 ```
@@ -1170,9 +1199,51 @@ Each line number maps to an array of comment strings found on that line.
 type SourceComments = { [key: number]: string[] };
 ```
 
+### SourceEnhancer
+
+Enhances a parsed HAST root, optionally using the comments extracted from its
+source. Enhancers run after parsing and before transforms are computed.
+
+Write an enhancer as a plain function, or as an object when it needs a `name` or
+runs while server rendering and hydrating (`sync`).
+
+```typescript
+type SourceEnhancer = SourceEnhancerFunction | SourceEnhancerObject | SyncSourceEnhancerObject;
+```
+
+### SourceEnhancerObject
+
+A source enhancer written as an object, to give it a `name`. It may return a
+promise, so `useCode` runs it right after hydration, never while server rendering
+or hydrating. An enhancer that meets the criteria can be `sync` instead
+([`SyncSourceEnhancerObject`](#syncsourceenhancerobject)).
+
+```typescript
+type SourceEnhancerObject = {
+  /**
+   * Stable identifier. The enhancer records it on the HAST root it enhances, as
+   * `data.appliedEnhancers`, and later passes skip it instead of running it again,
+   * so an enhancer the server already ran never runs again on the client. Unnamed
+   * enhancers always run.
+   */
+  name?: string;
+  /** Not `sync`: see [`SyncSourceEnhancerObject`](#syncsourceenhancerobject). */
+  sync?: false;
+  /**
+   * Enhances the tree. Returns the enhanced root (it can be the same object,
+   * mutated), or a promise of it.
+   */
+  enhance: (
+    root: HastRoot,
+    comments: SourceComments | undefined,
+    fileName: string,
+  ) => HastRoot | Promise<HastRoot>;
+};
+```
+
 ### SourceEnhancers
 
-Array of source enhancer functions that run in order after parsing.
+Source enhancers, run in order after parsing, each on the output of the one before.
 
 ```typescript
 type SourceEnhancers = SourceEnhancer[];
@@ -1188,6 +1259,40 @@ type SourceTransformer = { extensions: string[]; transformer: TransformSource };
 
 ```typescript
 type SourceTransformers = SourceTransformer[];
+```
+
+### SyncSourceEnhancerObject
+
+A source enhancer that `useCode` can run while server rendering and hydrating, so
+its output is in the server HTML.
+
+Mark an enhancer `sync` only when it never returns a promise, and produces the same
+output on the server and in the browser for the same input: it doesn't depend on
+browser-only state, timing or lazily loaded code. Options or state that are the
+same on both sides are fine, as with `createEnhanceCodeEmphasis` options, or
+component state captured in a closure. TypeScript checks the first part: `enhance`
+can't return a promise.
+
+- Passed to `useCode` or a provider, it runs during the server render and the
+  hydration, unless an enhancer before it isn't `sync`: that one and every one
+  after it run right after hydration.
+- Passed to `CodeHighlighter`'s `sourceEnhancers`, it runs in the server loader
+  like any enhancer, and also shapes the loading fallback, which, like `useCode`
+  while hydrating, stops at the first enhancer that isn't `sync`.
+
+```typescript
+type SyncSourceEnhancerObject = {
+  /**
+   * Stable identifier. The enhancer records it on the HAST root it enhances, as
+   * `data.appliedEnhancers`, and later passes skip it instead of running it again,
+   * so an enhancer the server already ran never runs again on the client. Unnamed
+   * enhancers always run.
+   */
+  name?: string;
+  sync: true;
+  /** Enhances the tree. Returns the enhanced root (it can be the same object, mutated). */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
+};
 ```
 
 ### Transforms
@@ -1359,4 +1464,4 @@ type VariantSource = string | HastRoot | { hastJson: string } | { hastCompressed
 ## Export Groups
 
 - `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `mergeComments`, `CodeHighlighter`
-- `CodeHighlighterTypes`: `Components`, `Transforms`, `ExternalImportItem`, `Externals`, `HastRoot`, `VariantSource`, `VariantExtraFiles`, `VariantCode`, `Code`, `CollapseMap`, `ControlledVariantExtraFiles`, `ControlledVariantCode`, `ControlledCode`, `ContentProps`, `Fallbacks`, `ContentLoadingFile`, `ContentLoadingVariant`, `BaseContentLoadingProps`, `ContentLoadingProps`, `LoadCodeMeta`, `LoadVariantMeta`, `LoadSource`, `TransformSource`, `ParseSource`, `SourceTransformer`, `SourceTransformers`, `SourceComments`, `SourceEnhancer`, `SourceEnhancers`, `LoadFileOptions`, `LoadVariantOptions`, `LoadFallbackCodeOptions`, `CodeIdentityProps`, `CodeContentProps`, `CodeLoadingProps`, `CodeFunctionProps`, `CodeRenderingProps`, `CodeClientRenderingProps`, `CodeHighlighterBaseProps`, `CodeHighlighterClientProps`, `CodeHighlighterProps`
+- `CodeHighlighterTypes`: `Components`, `Transforms`, `ExternalImportItem`, `Externals`, `HastRoot`, `VariantSource`, `VariantExtraFiles`, `VariantCode`, `Code`, `CollapseMap`, `ControlledVariantExtraFiles`, `ControlledVariantCode`, `ControlledCode`, `ContentProps`, `Fallbacks`, `ContentLoadingFile`, `ContentLoadingVariant`, `BaseContentLoadingProps`, `ContentLoadingProps`, `LoadCodeMeta`, `LoadVariantMeta`, `LoadSource`, `TransformSource`, `ParseSource`, `SourceTransformer`, `SourceTransformers`, `SourceComments`, `SourceEnhancer`, `SourceEnhancers`, `SourceEnhancerFunction`, `SourceEnhancerObject`, `SyncSourceEnhancerObject`, `LoadFileOptions`, `LoadVariantOptions`, `LoadFallbackCodeOptions`, `CodeIdentityProps`, `CodeContentProps`, `CodeLoadingProps`, `CodeFunctionProps`, `CodeRenderingProps`, `CodeClientRenderingProps`, `CodeHighlighterBaseProps`, `CodeHighlighterClientProps`, `CodeHighlighterProps`

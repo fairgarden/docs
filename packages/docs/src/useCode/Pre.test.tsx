@@ -158,7 +158,7 @@ beforeAll(async () => {
 
 function createHighlightedSource(source: string): HastRoot {
   const root = parseSource(source, FILE_NAME);
-  return enhanceCodeEmphasis(root, HIGHLIGHT_COMMENTS, FILE_NAME) as HastRoot;
+  return enhanceCodeEmphasis.enhance(root, HIGHLIGHT_COMMENTS, FILE_NAME);
 }
 
 function placeCaret(element: HTMLElement, offset: number) {

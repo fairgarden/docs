@@ -182,7 +182,7 @@ describe('parsePlainText', () => {
     const source = Array.from({ length: 30 }, (_, index) => `const line${index} = ${index};`).join(
       '\n',
     );
-    const enhanced = createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 })(
+    const enhanced = createEnhanceCodeEmphasis({ focusFramesMaxSize: 12 }).enhance(
       parsePlainText(source),
       undefined,
       'test.ts',

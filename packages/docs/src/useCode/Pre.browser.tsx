@@ -40,7 +40,7 @@ beforeAll(async () => {
 
 function createHighlightedSource(source: string): HastRoot {
   const root = parseSource(source, FILE_NAME);
-  return enhanceCodeEmphasis(root, HIGHLIGHT_COMMENTS, FILE_NAME) as HastRoot;
+  return enhanceCodeEmphasis.enhance(root, HIGHLIGHT_COMMENTS, FILE_NAME);
 }
 
 /**
@@ -228,7 +228,7 @@ describe('Pre - browser', () => {
       const [captured, setCaptured] = React.useState<string | null>(null);
       const highlightedSource = React.useMemo(() => {
         const root = parseSource(source, FILE_NAME);
-        return enhanceCodeEmphasis(root, longComments, FILE_NAME) as HastRoot;
+        return enhanceCodeEmphasis.enhance(root, longComments, FILE_NAME);
       }, [source]);
 
       // Expose the most-recent captured source via a data attribute so the

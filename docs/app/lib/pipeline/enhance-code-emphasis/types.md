@@ -24,29 +24,10 @@ Supports five patterns:
 
 **Return Value:**
 
-A `SourceEnhancer` function
+A `sync` source enhancer named `enhanceCodeEmphasis`
 
 ```tsx
-type ReturnValue = SourceEnhancer;
-```
-
-### enhanceCodeEmphasis
-
-Default source enhancer that adds emphasis to code lines based on `@highlight` comments.
-Uses no padding frames by default. Use `createEnhanceCodeEmphasis` for configurable padding.
-
-**Parameters:**
-
-| Parameter | Type                          | Default | Description |
-| :-------- | :---------------------------- | :------ | :---------- |
-| root      | `HastRoot`                    | -       | -           |
-| comments  | `SourceComments \| undefined` | -       | -           |
-| fileName  | `string`                      | -       | -           |
-
-**Return Value:**
-
-```tsx
-type ReturnValue = HastRoot | Promise<HastRoot>;
+type ReturnValue = EmphasisSourceEnhancer;
 ```
 
 ## Additional Types
@@ -90,6 +71,35 @@ type EmphasisMeta = {
    * Explicit overrides take precedence over propagated ones in regions.
    */
   propagatedOverride?: boolean;
+};
+```
+
+### EmphasisSourceEnhancer
+
+The source enhancer `createEnhanceCodeEmphasis` returns, and `enhanceCodeEmphasis`
+is. It is `sync`, and always named `enhanceCodeEmphasis`, so a tree one of them ran
+on skips the others, including the lazy one `CodeProviderLazy` applies.
+
+```typescript
+type EmphasisSourceEnhancer = {
+  name: 'enhanceCodeEmphasis';
+  sync: true;
+  /** Adds the emphasis frames to the tree, and returns it. */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
+};
+```
+
+### enhanceCodeEmphasis
+
+Default source enhancer that adds emphasis to code lines based on `@highlight` comments.
+Uses no padding frames by default. Use `createEnhanceCodeEmphasis` for configurable padding.
+
+```typescript
+type enhanceCodeEmphasis = {
+  name: 'enhanceCodeEmphasis';
+  sync: true;
+  /** Adds the emphasis frames to the tree, and returns it. */
+  enhance: (root: HastRoot, comments: SourceComments | undefined, fileName: string) => HastRoot;
 };
 ```
 
@@ -213,16 +223,4 @@ Example:
 
 ```typescript
 type PADDING_COMMENT_PREFIX = '@padding';
-```
-
-## External Types
-
-### SourceEnhancer
-
-```typescript
-type SourceEnhancer = (
-  root: { data?: unknown | undefined },
-  comments: {} | undefined,
-  fileName: string,
-) => { data?: unknown | undefined } | Promise;
 ```

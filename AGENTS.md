@@ -49,6 +49,8 @@ Always reference these instructions first and fallback to search or bash command
   1. Install dependencies and build the library (`pnpm docs:lib`)
   2. Run tests to ensure no regressions
   3. Build the docs site (`pnpm docs:build`) and check `pnpm docs:validate` reports no changes
+  4. Run `pnpm -F ./docs link-check` on that build. CI fails on a broken anchor, such as a
+     `{@link}` in a type's JSDoc that points at a section the rendered page has no id for.
 - **ALWAYS run `pnpm prettier`, `pnpm eslint` and `pnpm typescript` before you are done** or the CI will fail.
 
 ## Common Tasks
@@ -125,6 +127,35 @@ fresh resolution.
 Next.js 16 writes these two files whenever the dev server starts. They are not part of this
 repo, and `docs/CLAUDE.md` fails `pnpm eslint` (`mui-first-block-heading`), so delete them
 before linting rather than committing them.
+
+#### A hydration mismatch only on the first request after `next dev` starts
+
+A module-level cache of a lazily loaded module that decides what a render outputs is cold on a
+freshly started server but often warm in the browser, so only the first request hydrates against
+different markup. `enhanceCodeEmphasisLazy` was one: it runs synchronously only once its chunk
+has loaded. So, while server rendering and hydrating, `useSourceEnhancing` runs the enhancers in
+order until the first one the tree hasn't recorded that isn't an object with `sync: true` (the
+`createEnhanceCodeEmphasis` ones are); that one and the rest run right after hydration. The
+loading fallback (`buildStringFallback`) is built only from `CodeHighlighter`'s own
+`sourceEnhancers`, and follows the same rule, names included, so it windows the code as the
+hydrated block will. The preflight that decides
+whether a block tracks hydration (`holdsBackDuringHydration`) may over-predict but must never
+under-predict what is held back: a `sync` enhancer can return a root without the names recorded
+before it.
+Server enhancement is explicit: `CodeHighlighter`'s `sourceEnhancers`. The
+docs layout gives `CodeProviderLazy` an eager emphasis enhancer, so bugs of this kind don't
+show up in the docs app unless a page renders under a default `CodeProviderLazy`, as the
+unlinked `code-highlighter/demos/code-inline-hydration` fixture does. To reproduce one, start
+`pnpm docs:dev` fresh and run the e2e test against it: Playwright reuses a server already
+running on port 3000.
+
+#### `Socket path exceeds the maximum length of 108 bytes`
+
+The types loader listens on a Unix socket at `docs/.next/fairgarden-docs/types.sock` (the
+`socketDir` `withFairGardenDocs` sets), and Unix socket paths are limited to about 108 bytes. In a
+checkout with a long path, such as a git worktree under `.claude/worktrees/`, `pnpm docs:validate`
+and `pnpm docs:build` cannot generate types ("Socket file did not appear within 30000ms"). Use a
+checkout with a shorter path, for instance a worktree next to the repository.
 
 #### Landing page (`docs/app/(shared)/page.mdx`)
 

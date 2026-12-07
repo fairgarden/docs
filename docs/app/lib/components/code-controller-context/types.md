@@ -128,15 +128,3 @@ type CodeControllerProps<T extends {} = {}> = { children: React.ReactNode; url?:
 ```typescript
 type Selection = { variant: string; fileName?: string; transformKey?: string };
 ```
-
-## External Types
-
-### SourceEnhancer
-
-```typescript
-type SourceEnhancer = (
-  root: { data?: unknown | undefined },
-  comments: {} | undefined,
-  fileName: string,
-) => { data?: unknown | undefined } | Promise;
-```

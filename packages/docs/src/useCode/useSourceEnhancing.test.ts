@@ -3,8 +3,12 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
-import type { Root as HastRoot } from 'hast';
-import type { SourceEnhancer, SourceComments } from '../CodeHighlighter/types';
+import type { Element as HastElement, Root as HastRoot } from 'hast';
+import type {
+  SourceEnhancer,
+  SourceEnhancerFunction,
+  SourceComments,
+} from '../CodeHighlighter/types';
 import { useSourceEnhancing } from './useSourceEnhancing';
 
 function makeHast(value: string): HastRoot {
@@ -300,6 +304,99 @@ describe('useSourceEnhancing', () => {
   });
 
   describe('async enhancers', () => {
+    it('gives the result a new identity when an async enhancer returns the root it was given', async () => {
+      // The sync enhancer's result is what renders while the async one runs. The async
+      // one mutates that same root and returns it, so consumers that memoize on the
+      // source only see the change through a new identity.
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        () => makeHast('sync'),
+        async (root) => {
+          (root.children[0] as { value: string }).value = 'async';
+          return root;
+        },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+      const shownWhileEnhancing = result.current.enhancedSource;
+
+      await vi.waitFor(() => {
+        expect(result.current.isEnhancing).toBe(false);
+      });
+      expect(textOf(result.current.enhancedSource)).toBe('async');
+      expect(result.current.enhancedSource).not.toBe(shownWhileEnhancing);
+    });
+
+    it('gives a new identity without deep-copying values a copy cannot take', async () => {
+      // A sync enhancer can put a component handler in the tree, which a deep copy
+      // can't take. The async enhancer then mutates that root and returns it.
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        () => {
+          const button: HastElement = {
+            type: 'element',
+            tagName: 'button',
+            properties: {},
+            children: [],
+          };
+          Object.assign(button.properties, { onClick: () => {} });
+          return { type: 'root', children: [{ type: 'text', value: 'sync' }, button] };
+        },
+        async (root) => {
+          (root.children[0] as { value: string }).value = 'async';
+          return root;
+        },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+      const shownWhileEnhancing = result.current.enhancedSource;
+
+      await vi.waitFor(() => {
+        expect(result.current.isEnhancing).toBe(false);
+      });
+      expect(textOf(result.current.enhancedSource)).toBe('async');
+      expect(result.current.enhancedSource).not.toBe(shownWhileEnhancing);
+    });
+
+    it('waits for a result that is a thenable but not a native promise', async () => {
+      const source = makeHast('original');
+      // Like a promise from another realm or from a promise library.
+      const thenable: PromiseLike<HastRoot> = {
+        then: (onFulfilled, onRejected) =>
+          Promise.resolve(makeHast('thenable')).then(onFulfilled, onRejected),
+      };
+      const enhancers: SourceEnhancer[] = [() => thenable as Promise<HastRoot>];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('original');
+      expect(result.current.isEnhancing).toBe(true);
+      await vi.waitFor(() => {
+        expect(textOf(result.current.enhancedSource)).toBe('thenable');
+      });
+    });
+
     it('should show original source immediately and resolve async enhancer', async () => {
       const source = makeHast('original');
       const enhanced = makeHast('enhanced-async');
@@ -366,8 +463,10 @@ describe('useSourceEnhancing', () => {
 
     it('should run sync enhancers after async ones without re-running the sync ones', async () => {
       const source = makeHast('original');
-      const syncBefore = vi.fn<SourceEnhancer>(() => makeHast('sync-before'));
-      const syncAfter = vi.fn<SourceEnhancer>((root) => makeHast(`sync-after-${textOf(root)}`));
+      const syncBefore = vi.fn<SourceEnhancerFunction>(() => makeHast('sync-before'));
+      const syncAfter = vi.fn<SourceEnhancerFunction>((root) =>
+        makeHast(`sync-after-${textOf(root)}`),
+      );
 
       const asyncEnhancer: SourceEnhancer = async (root) => {
         await new Promise((resolve) => {
@@ -478,8 +577,8 @@ describe('useSourceEnhancing', () => {
       expect(textOf(result.current.enhancedSource)).toBe('sync-before');
       expect(result.current.isEnhancing).toBe(true);
 
-      // The rejection must NOT leave `isEnhancing` true forever (which would lock the
-      // consumer at the un-enhanced phase until reload); it settles to the sync result.
+      // The rejection must NOT leave `isEnhancing` true forever; it settles to the
+      // sync result.
       await vi.waitFor(() => {
         expect(result.current.isEnhancing).toBe(false);
       });
@@ -487,14 +586,17 @@ describe('useSourceEnhancing', () => {
       consoleError.mockRestore();
     });
 
-    it('force-settles via the safety-net timeout when an async enhancer hangs', async () => {
+    it('applies an async result however late it arrives', async () => {
       vi.useFakeTimers();
       try {
         const source = makeHast('original');
         const syncBefore: SourceEnhancer = () => makeHast('sync-before');
-        // Never resolves — without the timeout this would wedge `isEnhancing` forever.
-        const hangingEnhancer: SourceEnhancer = () => new Promise<HastRoot>(() => {});
-        const enhancers: SourceEnhancer[] = [syncBefore, hangingEnhancer];
+        // Resolves after a minute, like a lazily loaded chunk on a slow network.
+        const slowEnhancer: SourceEnhancer = () =>
+          new Promise<HastRoot>((resolve) => {
+            setTimeout(() => resolve(makeHast('slow')), 60_000);
+          });
+        const enhancers: SourceEnhancer[] = [syncBefore, slowEnhancer];
 
         const { result } = renderHook(() =>
           useSourceEnhancing({
@@ -505,15 +607,20 @@ describe('useSourceEnhancing', () => {
           }),
         );
 
+        expect(textOf(result.current.enhancedSource)).toBe('sync-before');
         expect(result.current.isEnhancing).toBe(true);
 
-        // Advance past ENHANCER_TIMEOUT_MS (10s): the safety net force-settles.
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(10_000);
-        });
+        // Advance in steps, each in its own `act`, so every update commits before the
+        // next timer fires, as it would in a browser.
+        for (let step = 0; step < 6; step += 1) {
+          // eslint-disable-next-line no-await-in-loop
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(10_000);
+          });
+        }
 
+        expect(textOf(result.current.enhancedSource)).toBe('slow');
         expect(result.current.isEnhancing).toBe(false);
-        expect(textOf(result.current.enhancedSource)).toBe('sync-before');
       } finally {
         vi.useRealTimers();
       }
@@ -537,6 +644,147 @@ describe('useSourceEnhancing', () => {
 
       expect(textOf(result.current.enhancedSource)).toBe('enhanced-from-json');
       expect(result.current.isEnhancing).toBe(false);
+    });
+  });
+
+  describe('enhancers written as objects', () => {
+    it('applies a sync object during render', () => {
+      const source = makeHast('original');
+      const enhance = vi.fn((root: HastRoot) => makeHast(`object-${textOf(root)}`));
+      const enhancers: SourceEnhancer[] = [{ sync: true, enhance }];
+      const comments: SourceComments = { 1: ['@highlight'] };
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({ source, fileName: 'test.tsx', comments, sourceEnhancers: enhancers }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('object-original');
+      expect(enhance).toHaveBeenCalledWith(expect.anything(), comments, 'test.tsx');
+      expect(result.current.isEnhancing).toBe(false);
+    });
+
+    it('applies an object without sync during render when it returns synchronously, outside hydration', () => {
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        { enhance: (root) => makeHast(`object-${textOf(root)}`) },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('object-original');
+    });
+
+    it('applies an object whose enhance returns a promise in the background', async () => {
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        { enhance: async (root) => makeHast(`async-${textOf(root)}`) },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(result.current.isEnhancing).toBe(true);
+      await vi.waitFor(() => {
+        expect(textOf(result.current.enhancedSource)).toBe('async-original');
+      });
+      expect(result.current.isEnhancing).toBe(false);
+    });
+
+    it('chains functions and objects in order', () => {
+      const source = makeHast('original');
+      const enhancers: SourceEnhancer[] = [
+        (root) => makeHast(`function-${textOf(root)}`),
+        { sync: true, enhance: (root) => makeHast(`object-${textOf(root)}`) },
+      ];
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: enhancers,
+        }),
+      );
+
+      expect(textOf(result.current.enhancedSource)).toBe('object-function-original');
+    });
+  });
+
+  describe('already applied enhancers', () => {
+    function makeEnhancedHast(value: string, appliedEnhancers: string[]): HastRoot {
+      return { ...makeHast(value), data: { appliedEnhancers } } as HastRoot;
+    }
+
+    function makeNamedEnhancer(name: string) {
+      return { name, enhance: vi.fn((root: HastRoot) => makeHast(`${name}-${textOf(root)}`)) };
+    }
+
+    it('skips an enhancer the source already recorded', () => {
+      const source = makeEnhancedHast('original', ['first']);
+      const first = makeNamedEnhancer('first');
+      const second = makeNamedEnhancer('second');
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: [first, second],
+        }),
+      );
+
+      expect(first.enhance).not.toHaveBeenCalled();
+      expect(textOf(result.current.enhancedSource)).toBe('second-original');
+    });
+
+    it('returns the source itself, without copying it, when every enhancer was already applied', () => {
+      const source = makeEnhancedHast('original', ['first', 'second']);
+      const first = makeNamedEnhancer('first');
+      const second = makeNamedEnhancer('second');
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: [first, second],
+        }),
+      );
+
+      expect(result.current.enhancedSource).toBe(source);
+      expect(result.current.isEnhancing).toBe(false);
+      expect(first.enhance).not.toHaveBeenCalled();
+      expect(second.enhance).not.toHaveBeenCalled();
+    });
+
+    it('returns a hastJson source itself when every enhancer was already applied', () => {
+      const source = { hastJson: JSON.stringify(makeEnhancedHast('original', ['first'])) };
+      const first = makeNamedEnhancer('first');
+
+      const { result } = renderHook(() =>
+        useSourceEnhancing({
+          source,
+          fileName: 'test.tsx',
+          comments: undefined,
+          sourceEnhancers: [first],
+        }),
+      );
+
+      expect(result.current.enhancedSource).toBe(source);
+      expect(first.enhance).not.toHaveBeenCalled();
     });
   });
 

@@ -8,6 +8,7 @@ import { transformHtmlCodeBlock } from './transformHtmlCodeBlock';
 import type { TransformHtmlCodeBlockOptions } from './transformHtmlCodeBlock';
 import { transformMarkdownCode } from '../transformMarkdownCode/transformMarkdownCode';
 import { loadIsomorphicCodeVariant } from '../loadIsomorphicCodeVariant/loadIsomorphicCodeVariant';
+import { callEnhancer } from '../loadIsomorphicCodeVariant/runSourceEnhancers';
 import type { SourceEnhancers, VariantCode } from '../../CodeHighlighter/types';
 
 // Mock the loadIsomorphicCodeVariant function
@@ -71,7 +72,7 @@ describe('transformHtmlCodeBlock', () => {
     // real loader which no longer converts.
     const comments = variant.comments;
     parsedSource = await sourceEnhancers.reduce(
-      async (accPromise, enhancer) => enhancer(await accPromise, comments, fileName),
+      async (accPromise, enhancer) => callEnhancer(enhancer, await accPromise, comments, fileName),
       Promise.resolve(parsedSource),
     );
 

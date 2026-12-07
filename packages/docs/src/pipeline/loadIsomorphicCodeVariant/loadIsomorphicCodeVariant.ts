@@ -428,7 +428,7 @@ async function loadSingleFile(
       const oneIndexedComments = commentsFromSource;
 
       // Apply source enhancers if provided (run sequentially as a pipeline).
-      // Enhancers with a stable `enhancerName` are recorded on the HAST root
+      // Named enhancers are recorded on the HAST root
       // and skipped if they have already been applied (e.g. by a previous
       // server-side pass).
       if (sourceEnhancers && sourceEnhancers.length > 0) {

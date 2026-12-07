@@ -15,8 +15,12 @@ beforeEach(() => {
 const makeRoot = (): HastRoot => ({ type: 'root', children: [] });
 
 describe('enhanceCodeEmphasisLazy', () => {
-  it('carries the same enhancerName as the eager enhancer (so precomputed HAST skips it)', () => {
-    expect(enhanceCodeEmphasisLazy.enhancerName).toBe(enhanceCodeEmphasis.enhancerName);
+  it('carries the same name as the eager enhancer (so precomputed HAST skips it)', () => {
+    expect(enhanceCodeEmphasisLazy.name).toBe(enhanceCodeEmphasis.name);
+  });
+
+  it('is not sync, so it never runs while server rendering or hydrating', () => {
+    expect('sync' in enhanceCodeEmphasisLazy).toBe(false);
   });
 
   it('is skipped when the HAST already recorded the emphasis enhancer (no chunk load)', () => {
@@ -29,15 +33,15 @@ describe('enhanceCodeEmphasisLazy', () => {
   });
 
   it('returns a promise on the first (cold) call and resolves to the enhanced root', async () => {
-    const result = enhanceCodeEmphasisLazy(makeRoot(), undefined, 'test.tsx');
+    const result = enhanceCodeEmphasisLazy.enhance(makeRoot(), undefined, 'test.tsx');
     expect(result).toBeInstanceOf(Promise);
-    expect(await result).toEqual(await enhanceCodeEmphasis(makeRoot(), undefined, 'test.tsx'));
+    expect(await result).toEqual(enhanceCodeEmphasis.enhance(makeRoot(), undefined, 'test.tsx'));
   });
 
   it('runs synchronously once warm (so live-edit re-enhancement does not flash)', async () => {
     await preloadCodeEmphasis();
-    const result = enhanceCodeEmphasisLazy(makeRoot(), undefined, 'test.tsx');
+    const result = enhanceCodeEmphasisLazy.enhance(makeRoot(), undefined, 'test.tsx');
     expect(result).not.toBeInstanceOf(Promise);
-    expect(result).toEqual(await enhanceCodeEmphasis(makeRoot(), undefined, 'test.tsx'));
+    expect(result).toEqual(enhanceCodeEmphasis.enhance(makeRoot(), undefined, 'test.tsx'));
   });
 });
