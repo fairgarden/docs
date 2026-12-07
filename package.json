@@ -26,6 +26,7 @@
     "docs:start": "pnpm -F \"./docs\" run start",
     "docs:run": "pnpm -F \"./docs\" run docs:run",
     "docs:validate": "pnpm -F \"./docs\" run docs:run validate --command 'pnpm docs:validate'",
+    "docs:screenshot": "pnpm -F \"./docs\" run screenshot",
     "docs:lint": "pnpm -F \"./docs\" run lint",
     "docs:lib": "pnpm -F \"./packages/docs\" run build"
   },

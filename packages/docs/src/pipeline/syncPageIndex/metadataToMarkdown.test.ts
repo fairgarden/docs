@@ -135,6 +135,128 @@ describe('metadataToMarkdown', () => {
     expect(result).toContain('A button component.');
   });
 
+  it('should rewrite absolute image URLs to relative public paths when publicPath is provided', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '/lib/components/button/screenshot.png',
+            alt: 'Button screenshot',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data, {
+      publicPath: '../../../public',
+    });
+
+    expect(result).toContain(
+      '![Button screenshot](../../../public/lib/components/button/screenshot.png)',
+    );
+  });
+
+  it('should not rewrite non-absolute image URLs when publicPath is provided', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: 'https://example.com/button.png',
+            alt: 'Button image',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data, {
+      publicPath: '../../../public',
+    });
+
+    expect(result).toContain('![Button image](https://example.com/button.png)');
+  });
+
+  it('should not rewrite absolute image URLs when publicPath is not provided', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '/lib/components/button/screenshot.png',
+            alt: 'Button screenshot',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data);
+
+    expect(result).toContain('![Button screenshot](/lib/components/button/screenshot.png)');
+  });
+
+  it('should not rewrite protocol-relative image URLs when publicPath is provided', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '//cdn.example.com/button.png',
+            alt: 'Button image',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data, {
+      publicPath: '../../../public',
+    });
+
+    expect(result).toContain('![Button image](//cdn.example.com/button.png)');
+  });
+
+  it('should rewrite absolute image URLs when publicPath uses Windows separators', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '/lib/components/button/screenshot.png',
+            alt: 'Button screenshot',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdown(data, {
+      publicPath: '..\\..\\..\\public',
+    });
+
+    expect(result).toContain(
+      '![Button screenshot](../../../public/lib/components/button/screenshot.png)',
+    );
+  });
+
   it('should handle pages without keywords', () => {
     const data: PagesMetadata = {
       title: 'Components',
@@ -357,6 +479,38 @@ describe('metadataToMarkdownAst', () => {
     expect(imageNode.children[0].alt).toBe('Button image');
   });
 
+  it('should rewrite absolute image URLs to relative public paths in AST when publicPath is provided', () => {
+    const data: PagesMetadata = {
+      title: 'Components',
+      pages: [
+        {
+          slug: 'button',
+          path: './button/page.mdx',
+          title: 'Button',
+          description: 'A button component.',
+          image: {
+            url: '/lib/components/button/screenshot.png',
+            alt: 'Button screenshot',
+          },
+        },
+      ],
+    };
+
+    const result = metadataToMarkdownAst(data, {
+      publicPath: '../../../public',
+    });
+
+    const imageNode = result.children.find(
+      (child: any) =>
+        child.type === 'paragraph' &&
+        child.children &&
+        child.children.some((c: any) => c.type === 'image'),
+    ) as any;
+
+    expect(imageNode).toBeDefined();
+    expect(imageNode.children[0].url).toBe('../../../public/lib/components/button/screenshot.png');
+  });
+
   it('should include keywords in AST when provided', () => {
     const data: PagesMetadata = {
       title: 'Components',
@@ -434,6 +588,29 @@ A button component.
     expect(page?.embeddings).toEqual([0.1, 0.2, 0.3]);
     expect(page?.image?.url).toBe('https://example.com/button.png');
     expect(page?.image?.alt).toBe('A simple button');
+  });
+
+  it('should convert relative public image URLs back to absolute paths', async () => {
+    const markdown = `# Components
+
+[//]: # 'This section is autogenerated, but the following list order, title, and [Tag]s can be modified, but nothing within the parentheses.'
+
+- Button - ([Outline](#button), [Contents](./button/page.mdx))
+
+[//]: # 'This section is autogenerated, DO NOT EDIT AFTER THIS LINE'
+
+## Button
+
+A button component.
+
+![Button screenshot](../../../public/lib/components/button/screenshot.png)
+
+[Read more](./button/page.mdx)
+`;
+
+    const result = await markdownToMetadata(markdown);
+
+    expect(result?.pages[0]?.image?.url).toBe('/lib/components/button/screenshot.png');
   });
 
   it('should parse multiple pages', async () => {
@@ -1156,6 +1333,29 @@ A button component.
       expect(reserialized).not.toContain('[Full Docs]');
       expect(reserialized).not.toContain('- [Button](#button)');
     });
+
+    it('should keep a title written as inline code without storing it as a display title', async () => {
+      const oldFormatMarkdown = `# Functions
+
+[//]: # 'This section is autogenerated, but the following list order, title, and [Tag]s can be modified, but nothing within the parentheses.'
+
+- [\`myFunction\`](#my-function) - [Full Docs](./my-function/page.mdx)
+
+[//]: # 'This section is autogenerated, DO NOT EDIT AFTER THIS LINE'
+
+## \`myFunction\`
+
+The myFunction utility is a helper function.
+
+[Read more](./my-function/page.mdx)
+`;
+
+      const result = await markdownToMetadata(oldFormatMarkdown);
+
+      expect(result?.pages).toHaveLength(1);
+      expect(result?.pages[0].title).toBe('`myFunction`');
+      expect(result?.pages[0].displayTitle).toBeUndefined();
+    });
   });
 
   describe('private and index fields', () => {
@@ -1524,6 +1724,27 @@ describe('round-trip conversion', () => {
     expect(parsed?.pageMetadata).toEqual(original.pageMetadata);
   });
 
+  it('should preserve a title written as inline code and its tags through round-trip', async () => {
+    const original: PagesMetadata = {
+      title: 'Functions',
+      pages: [
+        {
+          slug: 'my-function',
+          path: './my-function/page.mdx',
+          title: '`myFunction`',
+          description: 'The myFunction utility is a helper function.',
+          tags: ['New'],
+        },
+      ],
+    };
+
+    const parsed = await markdownToMetadata(metadataToMarkdown(original));
+
+    expect(parsed?.pages).toHaveLength(1);
+    expect(parsed?.pages[0].title).toBe(original.pages[0].title);
+    expect(parsed?.pages[0].tags).toEqual(original.pages[0].tags);
+  });
+
   it('should handle empty pages array', async () => {
     const original: PagesMetadata = {
       title: 'Empty Components',
@@ -1716,6 +1937,52 @@ A checkbox component.
       expect(result).not.toBeNull();
       expect(result?.pages[0].tags).toEqual(['New', 'Hot']);
       expect(result?.pages[1].tags).toEqual(['Beta']);
+    });
+
+    it('should parse tags after a title written as inline code', async () => {
+      const markdown = `# Functions
+
+[//]: # 'This section is autogenerated, but the following list order, title, and [Tag]s can be modified, but nothing within the parentheses.'
+
+- \`myFunction\` [New] - ([Outline](#my-function), [Contents](./my-function/page.mdx))
+
+[//]: # 'This section is autogenerated, DO NOT EDIT AFTER THIS LINE'
+
+## \`myFunction\`
+
+The myFunction utility is a helper function.
+
+[Read more](./my-function/page.mdx)
+`;
+
+      const result = await markdownToMetadata(markdown);
+
+      expect(result?.pages).toHaveLength(1);
+      expect(result?.pages[0].title).toBe('`myFunction`');
+      expect(result?.pages[0].tags).toEqual(['New']);
+    });
+
+    it('should not read brackets inside inline code as tags', async () => {
+      const markdown = `# Functions
+
+[//]: # 'This section is autogenerated, but the following list order, title, and [Tag]s can be modified, but nothing within the parentheses.'
+
+- \`items[0]\` - ([Outline](#items0), [Contents](./items0/page.mdx))
+
+[//]: # 'This section is autogenerated, DO NOT EDIT AFTER THIS LINE'
+
+## \`items[0]\`
+
+Reads the first item.
+
+[Read more](./items0/page.mdx)
+`;
+
+      const result = await markdownToMetadata(markdown);
+
+      expect(result?.pages).toHaveLength(1);
+      expect(result?.pages[0].title).toBe('`items[0]`');
+      expect(result?.pages[0].tags).toBeUndefined();
     });
 
     it('should handle pages without tags', () => {

@@ -6,6 +6,7 @@ import { dirname, relative } from 'node:path';
 import { syncPageIndex } from '../syncPageIndex';
 import { markdownToMetadata } from '../syncPageIndex/metadataToMarkdown';
 import type { PageMetadata } from '../syncPageIndex/metadataToMarkdown';
+import { findMetaLinkNodes } from '../transformMarkdownMetaLinks/findMetaLinkNodes';
 import type { SitemapSectionData, SitemapPage } from '../../createSitemap/types';
 import type {
   TransformMarkdownMetadataOptions,
@@ -69,6 +70,42 @@ function extractPlainTextFromChildren(children: PhrasingContent[]): string {
     }
   }
   return text;
+}
+
+/**
+ * Finds the node a page's description is read from, among the siblings after its H1:
+ * - a JSX element with text directly after the H1 (e.g. `<Subtitle>…</Subtitle>`), or
+ * - the first paragraph with text before the next heading, even after a code block,
+ *   an import or a demo, so a page that opens with a usage example still has a description.
+ *   A demo's fallback links (`[See Demo](…)`) are skipped, as `transformMarkdownMetaLinks`
+ *   removes them from the page.
+ */
+function findDescriptionNode(siblings: RootContent[], h1Index: number): Nodes | null {
+  const metaLinkNodes = findMetaLinkNodes(siblings);
+  for (let i = h1Index + 1; i < siblings.length; i += 1) {
+    if (metaLinkNodes.has(siblings[i])) {
+      continue;
+    }
+    const sibling = siblings[i] as Nodes;
+    if (sibling.type === 'heading') {
+      return null;
+    }
+    if (sibling.type === 'paragraph' && extractParagraphText(sibling)) {
+      return sibling;
+    }
+    if (
+      i === h1Index + 1 &&
+      sibling.type === 'mdxJsxFlowElement' &&
+      'name' in sibling &&
+      sibling.name !== 'meta' &&
+      sibling.name !== 'Meta' &&
+      'children' in sibling &&
+      extractPlainTextFromChildren(sibling.children as PhrasingContent[]).trim()
+    ) {
+      return sibling;
+    }
+  }
+  return null;
 }
 
 /**
@@ -180,7 +217,9 @@ function convertEstreeObjectToPlain(
           prop.key
         ) {
           let key = '';
-          if ('name' in prop.key && typeof prop.key.name === 'string') {
+          // In `{ [field]: value }` the key is the variable's value, so its name can't be used
+          const computed = 'computed' in prop && prop.computed === true;
+          if (!computed && 'name' in prop.key && typeof prop.key.name === 'string') {
             key = prop.key.name;
           } else if ('value' in prop.key) {
             key = String(prop.key.value);
@@ -212,15 +251,8 @@ function convertEstreeObjectToPlain(
   ) {
     return node.value as string | number | boolean | null;
   }
-  if (
-    typeof node === 'object' &&
-    node !== null &&
-    'type' in node &&
-    node.type === 'Identifier' &&
-    'name' in node
-  ) {
-    return node.name as string;
-  }
+  // Anything else, including a variable, can't be resolved without running the module.
+  // A variable's name is not its value, so it is left undefined rather than read as a string.
   return undefined;
 }
 
@@ -377,7 +409,8 @@ function updateMetadataInEstree(estree: Program, metadata: ExtractedMetadata): v
             existingProps
               .filter((prop) => prop.type === 'Property')
               .map((prop) => {
-                if ('name' in prop.key) {
+                // `[field]` names whatever the variable holds, as in convertEstreeObjectToPlain
+                if (!prop.computed && 'name' in prop.key) {
                   return (prop.key as { name: string }).name;
                 }
                 if ('value' in prop.key) {
@@ -459,6 +492,34 @@ function createMetadataExport(metadata: ExtractedMetadata): {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Reads the image a page index shows from `openGraph.images`, which Next.js accepts as one
+ * image or a list of them. Only the first image is used, and only when its URL is a string:
+ * an expression such as `new URL(...)` can't be resolved at build time.
+ */
+function getOpenGraphImage(openGraph: unknown): ExtractedMetadata['image'] {
+  if (!isRecord(openGraph)) {
+    return undefined;
+  }
+  const firstImage: unknown = Array.isArray(openGraph.images)
+    ? openGraph.images[0]
+    : openGraph.images;
+  if (typeof firstImage === 'string') {
+    return { url: firstImage };
+  }
+  if (isRecord(firstImage) && typeof firstImage.url === 'string') {
+    return {
+      url: firstImage.url,
+      alt: typeof firstImage.alt === 'string' && firstImage.alt ? firstImage.alt : undefined,
+    };
+  }
+  return undefined;
+}
+
 export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions?]> = (
   options = {},
 ) => {
@@ -466,6 +527,7 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
     const root = tree as Root;
     const headings: Array<{ depth: number; text: string; children: PhrasingContent[] }> = [];
     let metadata: ExtractedMetadata | null = null;
+    let indexImage: ExtractedMetadata['image'];
     let firstH1: string | null = null;
     let firstParagraphAfterH1: string | null = null;
     let metadataNode: Nodes | null = null; // Track the ESM node containing metadata
@@ -489,6 +551,28 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
       ) {
         const extracted = parseMetadataFromEstree(node.data.estree as Program);
         if (extracted) {
+          // Next.js has no top-level image field, so the index image comes from openGraph.images
+          // Checks the key, since a value that can't be resolved (a variable) reads as undefined
+          if ('image' in extracted) {
+            throw new Error(
+              `Metadata "image" is not a valid Next.js metadata field. Use "openGraph.images" instead:\n` +
+                `  openGraph: {\n` +
+                `    images: [{ url: '...', alt: '...' }],\n` +
+                `  }`,
+            );
+          }
+
+          // A variable in the list reads as undefined, so keep only the keywords written as strings
+          if (Array.isArray(extracted.keywords)) {
+            extracted.keywords = extracted.keywords.filter(
+              (keyword: unknown): keyword is string => typeof keyword === 'string',
+            );
+          }
+
+          // Kept apart from `metadata`, whose missing fields are merged back into the export.
+          indexImage = getOpenGraphImage(
+            'openGraph' in extracted ? extracted.openGraph : undefined,
+          );
           metadata = extracted;
           metadataNode = node;
         }
@@ -560,16 +644,14 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
           firstH1 = text;
           foundFirstH1 = true;
 
-          // Mark that we need to check the next node
+          // Mark the node the description comes from
           if (
             parent &&
             index !== undefined &&
             'children' in parent &&
             Array.isArray(parent.children)
           ) {
-            if (index + 1 < parent.children.length) {
-              nextNodeAfterH1 = parent.children[index + 1];
-            }
+            nextNodeAfterH1 = findDescriptionNode(parent.children as RootContent[], index);
           }
         }
       }
@@ -1004,7 +1086,11 @@ export const transformMarkdownMetadata: Plugin<[TransformMarkdownMetadataOptions
             pageMetadataOptions.visibleDescriptionMarkdown = firstParagraphMarkdown;
           }
 
-          const pageMetadata = toPageMetadata(metadata, file.path, pageMetadataOptions);
+          const pageMetadata = toPageMetadata(
+            indexImage ? { ...metadata, image: indexImage } : metadata,
+            file.path,
+            pageMetadataOptions,
+          );
           const updateOptions: Parameters<typeof syncPageIndex>[0] = {
             pagePath: file.path,
             metadata: pageMetadata,

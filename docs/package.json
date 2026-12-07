@@ -12,7 +12,8 @@
     "validate": "pnpm docs:run validate --command 'pnpm validate'",
     "test:e2e": "pnpm docs:run browser --script test:e2e:unconfined --playwright-version 1.61.1 --",
     "test:e2e:unconfined": "playwright test",
-    "test:e2e:codegen": "playwright codegen"
+    "test:e2e:codegen": "playwright codegen",
+    "screenshot": "pnpm test:e2e --grep @screenshot"
   },
   "dependencies": {
     "@base-ui/react": "1.4.1",

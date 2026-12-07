@@ -5,6 +5,7 @@ import type { Heading, Paragraph, Image, Link, Root, Code } from 'mdast';
 import type { ExtractedMetadata, HeadingHierarchy } from '../transformMarkdownMetadata/types';
 import { heading, paragraph, text, link, comment } from './createMarkdownNodes';
 import type { Audience } from '../../createSitemap/types';
+import { fromRelativePublicUrl, toRelativePublicUrl } from './relativePublicUrl';
 
 /**
  * Escapes underscores in a string for markdown compatibility.
@@ -182,6 +183,13 @@ export interface MetadataToMarkdownOptions {
    * users validate the file.
    */
   path?: string;
+  /**
+   * The path from the generated file's directory to the site's `public/` directory.
+   * When set, page images served from the site root (`/lib/button.png`) are linked
+   * through it, so they also show in editors and on GitHub.
+   * @example '../../../public'
+   */
+  publicPath?: string;
 }
 
 /**
@@ -635,7 +643,7 @@ export function metadataToMarkdownAst(
   data: PagesMetadata,
   options: MetadataToMarkdownOptions = {},
 ): Root {
-  const { editableMarker, indexWrapperComponent, path } = options;
+  const { editableMarker, indexWrapperComponent, path, publicPath } = options;
   const { title: mainTitle, description: mainDescription, pages, pageMetadata } = data;
   const children: Root['children'] = [];
 
@@ -755,7 +763,7 @@ export function metadataToMarkdownAst(
         children: [
           {
             type: 'image',
-            url: image.url,
+            url: toRelativePublicUrl(image.url, publicPath),
             alt: image.alt || pageTitle,
           },
         ],
@@ -1072,7 +1080,7 @@ export function metadataToMarkdown(
   // Support legacy signature where second param was editableMarker string
   const normalizedOptions: MetadataToMarkdownOptions =
     typeof options === 'string' ? { editableMarker: options } : options;
-  const { editableMarker, indexWrapperComponent, path } = normalizedOptions;
+  const { editableMarker, indexWrapperComponent, path, publicPath } = normalizedOptions;
 
   const { title, description, pages, pageMetadata } = data;
   const lines: string[] = [];
@@ -1184,7 +1192,7 @@ export function metadataToMarkdown(
 
     // Add image if available
     if (image) {
-      lines.push(`![${image.alt || pageTitle}](${image.url})`);
+      lines.push(`![${image.alt || pageTitle}](${toRelativePublicUrl(image.url, publicPath)})`);
       lines.push('');
     }
 
@@ -1497,27 +1505,35 @@ export async function markdownToMetadata(markdown: string): Promise<PagesMetadat
           });
           listTitles.set(slug, pageTitle);
         } else if (links.length >= 2) {
-          const firstChild = paragraphNode.children[0];
+          // The " - (" separator sits in the first text node before the links. The title
+          // before it may itself be markup, such as inline code: "- `init` - (…)".
+          const firstLinkIndex = paragraphNode.children.findIndex(
+            (child: any) => child.type === 'link',
+          );
+          const separatorIndex = paragraphNode.children.findIndex(
+            (child: any, childIndex: number) =>
+              childIndex < firstLinkIndex && child.type === 'text' && child.value.includes(' - ('),
+          );
 
-          if (
-            firstChild &&
-            firstChild.type === 'text' &&
-            (firstChild as any).value.includes(' - (')
-          ) {
+          if (separatorIndex !== -1) {
             // Format: Title [Tags] - (Status, [Outline](#slug), [Contents](./path))
-            const firstText = (firstChild as any).value as string;
+            const firstText = (paragraphNode.children[separatorIndex] as any).value as string;
             const dashParenIndex = firstText.lastIndexOf(' - (');
-            const titlePart = firstText.substring(0, dashParenIndex);
 
-            // Extract tags from title part
+            // Tags are read from the title's text, never from inside inline code
             const tags: string[] = [];
-            const tagRegex = /\[([^\]]+)\]/g;
-            let match = tagRegex.exec(titlePart);
-            while (match !== null) {
-              tags.push(match[1]);
-              match = tagRegex.exec(titlePart);
+            const takeTags = (value: string) =>
+              value.replace(/\s*\[([^\]]+)\]/g, (_match, tag: string) => {
+                tags.push(tag);
+                return '';
+              });
+            let titlePart = '';
+            for (const child of paragraphNode.children.slice(0, separatorIndex)) {
+              titlePart +=
+                child.type === 'text' ? takeTags(child.value) : extractTitleFromNodes([child]);
             }
-            const cleanTitle = titlePart.replace(/\s*\[[^\]]+\]/g, '').trim();
+            titlePart += takeTags(firstText.substring(0, dashParenIndex));
+            const cleanTitle = titlePart.trim();
 
             // Find Outline and Contents links
             const outlineLink = links.find(
@@ -1566,7 +1582,7 @@ export async function markdownToMetadata(markdown: string): Promise<PagesMetadat
             const sectionLink = links[0];
             const docsLink = links[1];
 
-            const pageTitle = extractPlainTextFromNode(sectionLink);
+            const pageTitle = extractTitleFromNodes(sectionLink.children);
             const slug = sectionLink.url.replace('#', '');
             const pagePath = docsLink.url;
 
@@ -1624,7 +1640,7 @@ export async function markdownToMetadata(markdown: string): Promise<PagesMetadat
             }
           }
 
-          const pageTitle = extractPlainTextFromNode(headingNode);
+          const pageTitle = extractTitleFromNodes(headingNode.children);
           // Find the page in the existing pages array by matching the title first,
           // then fall back to slug matching. Slug matching is needed when the user
           // has renamed the list item (so list title ≠ heading title).
@@ -1730,7 +1746,7 @@ export async function markdownToMetadata(markdown: string): Promise<PagesMetadat
       if (currentPage && node.type === 'image') {
         const imageNode = node as ImageNode;
         currentPage.image = {
-          url: imageNode.url,
+          url: fromRelativePublicUrl(imageNode.url),
           alt: imageNode.alt || currentPage.title || currentPage.slug || '',
         };
         return;
@@ -1843,6 +1859,25 @@ function extractPlainTextFromNode(node: any): string {
     return extractedText;
   }
   return '';
+}
+
+/**
+ * Reads a page title from mdast phrasing nodes the way `transformMarkdownMetadata` reads a
+ * page's H1: text as it is, inline code in backticks, and other markup reduced to its text.
+ * A title such as "`init`" then reads back exactly as it was written, so the index settles.
+ */
+function extractTitleFromNodes(nodes: any[]): string {
+  let result = '';
+  for (const node of nodes) {
+    if (node.type === 'text') {
+      result += node.value;
+    } else if (node.type === 'inlineCode') {
+      result += `\`${node.value}\``;
+    } else if (node.children) {
+      result += extractTitleFromNodes(node.children);
+    }
+  }
+  return result;
 }
 
 /**

@@ -498,6 +498,8 @@ export async function syncPageIndex(options: SyncPageIndexOptions): Promise<void
       editableMarker: merged.editableMarker,
       indexWrapperComponent: merged.indexWrapperComponent,
       path: relativeIndexPath,
+      // Next.js serves `public/` from the project root, whatever `baseDir` limits updates to.
+      publicPath: relative(dirname(indexPath), join(rootContext, 'public')),
     });
 
     // Defensive check

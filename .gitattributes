@@ -1,0 +1,2 @@
+# Demo screenshots written by `pnpm docs:screenshot`
+docs/public/**/demos/*.png filter=lfs diff=lfs merge=lfs -text
