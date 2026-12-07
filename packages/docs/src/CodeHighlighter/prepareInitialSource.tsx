@@ -9,7 +9,7 @@ import type {
 } from './types';
 import type { CompressedFallback } from './fallbackFormat';
 import { buildStringFallback } from './buildStringFallback';
-import { toPreviewSlot, toPreviewSlots } from './previewSlots';
+import { toPreviewSlot, toPreviewSlots } from './toPreviewSlots';
 import { resolveFallbackCritical } from './resolveFallbackCritical';
 import { codeToFallbackProps, stripFallbackHastsFromCode } from './codeToFallbackProps';
 import {

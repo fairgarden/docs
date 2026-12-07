@@ -211,13 +211,28 @@ doesn't call it will throw. See the demo above for the full pattern.
 
 **The preview across the swap.** A demo's component stays mounted, with its state,
 when the `Content` replaces the `ContentLoading`. Both get each variant's component in
-a slot (the `component` and `components` props of `ContentLoading`, and `components`
-from the content's `useDemo`): render it where the preview goes, and `CodeHighlighter`
-renders the component once, through a portal it moves into whichever slot is mounted.
-On the server the slot renders the component inline, so the HTML carries it; the
-browser mounts it once, in place of that HTML, while the page hydrates. The slot and
-the portal's container are `display: contents` elements around the component's own,
-so styles that target the preview's direct children see them.
+a slot (the `component` and `components` props of `ContentLoading`, and the `component`
+the content's `useDemo` returns): render it where the preview goes, and
+`CodeHighlighter` renders the component once, through a portal it moves into the slot
+on the page (the first, if you render it twice). On the server the slot renders the
+component inline, so the HTML carries it. The slot and the portal's container are
+`display: contents` spans around the component's own elements, so styles that target
+the preview's direct children see them.
+
+Because the portal is the highlighter's, not the slot's:
+
+- Providers, error and Suspense boundaries, and React event handlers that the
+  `Content` or `ContentLoading` puts around the slot don't reach the component.
+  Wrap the component itself instead, or provide them above the highlighter.
+- The browser mounts the component fresh once the page has hydrated: the server's HTML
+  shows until it has, but state in that HTML (typed input, focus, scroll, an iframe's
+  page) starts over.
+- A component that mounts with its slot, on hydration or when the content shows another
+  variant, renders a pass after the slot: effects in the `Content` or `ContentLoading`
+  find the server's HTML in the slot, or nothing, not yet the component. Across the swap
+  the component is already mounted and in the new slot before those effects run.
+- A slot that is hidden (an `<Activity mode="hidden">` or a Suspense boundary that
+  suspends again) keeps the component mounted until it shows again or is removed.
 
 ---
 

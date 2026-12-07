@@ -1,29 +1,30 @@
 'use client';
 
 import * as React from 'react';
-import * as ReactDOM from 'react-dom';
-import type { Components } from './types';
+import { PreviewPortalsContext } from './PreviewPortalsContext';
 
 /**
  * Keeping a demo's preview mounted across the fallback→content swap.
  *
  * `ContentLoading` and `Content` are different components, so the content replaces
  * the loading state, and anything both render mounts again. A variant's component
- * is therefore handed to them as a `PreviewSlot`, and `CodeHighlighterClient`
- * renders the component itself, once, through a portal into a container of its
- * own, which it moves into whichever slot is mounted. React keeps a portal's
- * children while its container stays the same node, so the preview keeps its state
- * through the swap. On the server the slot renders the component inline, and on the
- * client it leaves that HTML in place until the portal's container replaces it.
+ * is therefore handed to them in a `PreviewSlot`, and `CodeHighlighterClient`
+ * renders the component itself, once, through a portal into a container of its own,
+ * which it moves into the slot on the page (see `usePreviewHost`). React keeps a
+ * portal's children while their container stays the same node, so the preview keeps
+ * its state through the swap. On the server the slot renders the component inline,
+ * in the same container markup, so the HTML carries it.
+ *
+ * The component's React parent is the highlighter, not the `Content` or
+ * `ContentLoading` that places it: providers, error and Suspense boundaries, and
+ * React event handlers they put around it don't reach it (the highlighter's own
+ * contexts do). The browser mounts it fresh once the page has hydrated, so state in the
+ * server's HTML (typed input, focus, scroll, an iframe's page) starts over; that HTML
+ * stays in the slot until the component has committed. A component that has already
+ * mounted moves into a new slot before the effects around the slot run, but one that
+ * mounts with its slot (on hydration, or when the content shows another variant)
+ * renders a pass later: effects around the slot find the server's HTML there, or nothing.
  */
-
-/** Provided by `CodeHighlighterClient`: where each variant's slot is. */
-export interface PreviewPortals {
-  register: (variant: string, slot: HTMLElement) => void;
-  unregister: (variant: string, slot: HTMLElement) => void;
-}
-
-export const PreviewPortalsContext = React.createContext<PreviewPortals | undefined>(undefined);
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
@@ -41,11 +42,12 @@ export interface PreviewSlotProps {
 /**
  * Where a variant's component renders. Inline on the server, so the HTML carries it;
  * on the client, an empty box the highlighter moves the component's container into.
+ * Both are `display: contents` spans, so they can sit in phrasing content.
  */
 export function PreviewSlot(props: PreviewSlotProps) {
   const { variant, children } = props;
   const portals = React.useContext(PreviewPortalsContext);
-  const ref = React.useRef<HTMLDivElement>(null);
+  const ref = React.useRef<HTMLSpanElement>(null);
 
   useIsoLayoutEffect(() => {
     const slot = ref.current;
@@ -57,16 +59,20 @@ export function PreviewSlot(props: PreviewSlotProps) {
   }, [portals, variant]);
 
   if (typeof window === 'undefined' || !portals) {
+    // The same markup the client ends up with: the slot, then the container.
     return (
-      <div data-preview-slot="" style={CONTENTS}>
-        {children}
-      </div>
+      <span data-preview-slot="" style={CONTENTS}>
+        <span data-preview-container="" style={CONTENTS}>
+          {children}
+        </span>
+      </span>
     );
   }
-  // Hydrating, this keeps the server's HTML for the component without hydrating
-  // it: the component mounts once, in the portal, which then takes its place.
+  // Hydrating, this keeps the server's HTML for the component without hydrating it:
+  // the component mounts once, in the portal, whose container goes in beside that HTML
+  // and replaces it once the component has committed.
   return (
-    <div
+    <span
       ref={ref}
       data-preview-slot=""
       style={CONTENTS}
@@ -75,109 +81,4 @@ export function PreviewSlot(props: PreviewSlotProps) {
       suppressHydrationWarning
     />
   );
-}
-
-/**
- * The host side, for `CodeHighlighterClient`: the portals context for its slots, and
- * the portals that render each variant with a slot mounted, to render somewhere that
- * stays mounted through the swap.
- */
-export function usePreviewHost(components: Components | undefined) {
-  const slotsRef = React.useRef(new Map<string, HTMLElement[]>());
-  const containersRef = React.useRef(new Map<string, HTMLDivElement>());
-  const timersRef = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  // The variants whose component is mounted: the slot that shows each, and the
-  // container its portal renders into.
-  const [shown, setShown] = React.useState<
-    Record<string, { slot: HTMLElement; container: HTMLDivElement }>
-  >({});
-
-  const containerFor = React.useCallback((variant: string) => {
-    let container = containersRef.current.get(variant);
-    if (!container) {
-      container = document.createElement('div');
-      container.style.display = 'contents';
-      containersRef.current.set(variant, container);
-    }
-    return container;
-  }, []);
-
-  const update = React.useCallback(
-    (variant: string) => {
-      const slots = slotsRef.current.get(variant) ?? [];
-      const slot = slots[slots.length - 1];
-      const pending = timersRef.current.get(variant);
-      if (slot) {
-        if (pending !== undefined) {
-          clearTimeout(pending);
-          timersRef.current.delete(variant);
-        }
-        // Into the slot before the component mounts or moves, so it lays out in place.
-        const container = containerFor(variant);
-        if (container.parentNode !== slot) {
-          slot.replaceChildren(container);
-        }
-        setShown((previous) =>
-          previous[variant]?.slot === slot
-            ? previous
-            : { ...previous, [variant]: { slot, container } },
-        );
-        return;
-      }
-      // No slot: unmount the component, unless one mounts in the meantime (a swap
-      // that unmounts a slot and mounts the next in separate commits).
-      if (pending === undefined) {
-        timersRef.current.set(
-          variant,
-          setTimeout(() => {
-            timersRef.current.delete(variant);
-            if (!slotsRef.current.get(variant)?.length) {
-              setShown((previous) => {
-                if (!(variant in previous)) {
-                  return previous;
-                }
-                const next = { ...previous };
-                delete next[variant];
-                return next;
-              });
-            }
-          }, 0),
-        );
-      }
-    },
-    [containerFor],
-  );
-
-  const portals = React.useMemo<PreviewPortals>(
-    () => ({
-      register(variant, slot) {
-        slotsRef.current.set(variant, [...(slotsRef.current.get(variant) ?? []), slot]);
-        update(variant);
-      },
-      unregister(variant, slot) {
-        slotsRef.current.set(
-          variant,
-          (slotsRef.current.get(variant) ?? []).filter((other) => other !== slot),
-        );
-        update(variant);
-      },
-    }),
-    [update],
-  );
-
-  React.useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      for (const timer of timers.values()) {
-        clearTimeout(timer);
-      }
-    };
-  }, []);
-
-  const previews = Object.entries(shown).map(([variant, { container }]) => {
-    const component = components?.[variant];
-    return component == null ? null : ReactDOM.createPortal(component, container, variant);
-  });
-
-  return { portals, previews };
 }

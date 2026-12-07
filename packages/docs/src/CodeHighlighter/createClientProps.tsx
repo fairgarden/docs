@@ -8,7 +8,7 @@ import type {
 import type { CompressedFallback } from './fallbackFormat';
 import { replaceUrlPrefix } from '../pipeline/loaderUtils/applyUrlPrefix';
 import { resolveFallbackCritical } from './resolveFallbackCritical';
-import { toPreviewSlots } from './previewSlots';
+import { toPreviewSlots } from './toPreviewSlots';
 
 export interface CreateClientPropsOptions<T extends {}> extends CodeHighlighterBaseProps<T> {
   code?: Code;

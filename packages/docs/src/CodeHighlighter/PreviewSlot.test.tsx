@@ -6,80 +6,92 @@
  * `CodeHighlighterClient` renders it once, through a portal it moves between them.
  */
 import * as React from 'react';
-import * as ReactDOMServer from 'react-dom/server';
 import * as ReactDOMClient from 'react-dom/client';
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { CodeHighlighterClient } from './CodeHighlighterClient';
-import { CodeHighlighterContext } from './CodeHighlighterContext';
+import { CoordinatedFallbackContext } from '../CoordinatedLazy/CoordinatedFallbackContext';
 import { useCodeFallback } from './useCodeFallback';
-import { toPreviewSlot } from './previewSlots';
-import type { Code, ContentLoadingProps } from './types';
+import { toPreviewSlot } from './toPreviewSlots';
+import {
+  Content,
+  Loading,
+  createLoadingPage,
+  makePreview,
+  readyCode,
+  twoVariants,
+} from './PreviewSlot.testUtils';
+import type { ContentLoadingProps } from './types';
 
-const hast = { type: 'root' as const, children: [{ type: 'text' as const, value: 'x' }] };
-const readyCode = { Default: { source: { hast } } } as unknown as Code;
-const twoVariants = {
-  A: { source: { hast } },
-  B: { source: { hast } },
-} as unknown as Code;
+// Written by `PreviewSlot.server.test.tsx`.
+const serverHtml = readFileSync(join(__dirname, '__snapshots__/PreviewSlot.server.html'), 'utf8');
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-/**
- * A preview that counts its mounts and keeps an instance id in state, so a
- * remount shows as a new id.
- */
-function makePreview(label = 'preview') {
-  const counts = { mounts: 0, unmounts: 0 };
-  let nextId = 0;
-  function Preview() {
-    const [id] = React.useState(() => {
-      nextId += 1;
-      return nextId;
+/** Hydrates the server's HTML for the loading page, with `Preview` on the client. */
+async function hydrateLoadingPage(Preview: React.ComponentType) {
+  const container = document.createElement('div');
+  container.innerHTML = serverHtml;
+  document.body.append(container);
+  const errors: unknown[] = [];
+  let root: ReactDOMClient.Root | undefined;
+  await act(async () => {
+    root = ReactDOMClient.hydrateRoot(container, createLoadingPage(Preview), {
+      onRecoverableError: (error) => errors.push(error),
     });
-    React.useEffect(() => {
-      counts.mounts += 1;
-      return () => {
-        counts.unmounts += 1;
-      };
-    }, []);
-    return (
-      <div data-testid={label} data-id={id}>
-        {label}
-      </div>
-    );
+  });
+  const slot = container.querySelector<HTMLElement>('[data-preview-slot]');
+  if (!slot) {
+    throw new Error('No slot in the hydrated page');
   }
-  return { Preview, counts };
+  return {
+    slot,
+    errors,
+    cleanup() {
+      act(() => root?.unmount());
+      container.remove();
+    },
+  };
 }
 
-/** A ContentLoading that renders its component, as a demo's loading state does. */
-function Loading(props: ContentLoadingProps<{}>) {
-  useCodeFallback(props);
-  return <div data-testid="loading">{props.component}</div>;
+/** Waits out the highlighter's check, after a commit, for a slot that's hidden or gone. */
+function afterCommit() {
+  return act(
+    () =>
+      new Promise<void>((done) => {
+        setTimeout(done, 10);
+      }),
+  );
 }
 
-/** A Content that renders the selected variant's component, as a demo does. */
-function Content({ variant = 'Default' }: { variant?: string }) {
-  const components = React.useContext(CodeHighlighterContext)?.components;
-  return <div data-testid="content">{components?.[variant]}</div>;
+/** A highlighter that swaps once mounted, with one slot in its fallback and its content. */
+function SwappingPage(props: {
+  Preview: React.ComponentType;
+  fallback?: React.ComponentType<ContentLoadingProps<{}>>;
+  children?: React.ReactNode;
+}) {
+  const { Preview, fallback: Fallback = Loading, children = <Content /> } = props;
+  return (
+    <CodeHighlighterClient
+      variants={['Default']}
+      precompute={readyCode}
+      enhanceAfter="init"
+      components={{ Default: <Preview /> }}
+      fallback={<Fallback component={toPreviewSlot('Default', <Preview />)} />}
+    >
+      {children}
+    </CodeHighlighterClient>
+  );
 }
 
 describe('PreviewSlot', () => {
   it('keeps the component mounted when the content replaces the fallback', async () => {
     const { Preview, counts } = makePreview();
-    render(
-      <CodeHighlighterClient
-        variants={['Default']}
-        precompute={readyCode}
-        enhanceAfter="init"
-        components={{ Default: <Preview /> }}
-        fallback={<Loading component={toPreviewSlot('Default', <Preview />)} />}
-      >
-        <Content />
-      </CodeHighlighterClient>,
-    );
+    render(<SwappingPage Preview={Preview} />);
     const content = await screen.findByTestId('content');
     expect(screen.queryByTestId('loading')).toBeNull();
     // The same instance, now inside the content, mounted once.
@@ -89,51 +101,50 @@ describe('PreviewSlot', () => {
     expect(counts).toEqual({ mounts: 1, unmounts: 0 });
   });
 
-  it('keeps the server HTML until the component mounts in its place, once, without hydration errors', async () => {
+  it('hydrates the server HTML without errors, and mounts the component once in its place', async () => {
     const { Preview, counts } = makePreview();
-    const page = (
-      <CodeHighlighterClient
-        variants={['Default']}
-        precompute={readyCode}
-        components={{ Default: <Preview /> }}
-        fallback={<Loading component={toPreviewSlot('Default', <Preview />)} />}
-      >
-        <Content />
-      </CodeHighlighterClient>
-    );
-    // The server: no `window`, so the slot renders the component inline.
-    vi.stubGlobal('window', undefined);
-    let html: string;
+    const page = await hydrateLoadingPage(Preview);
     try {
-      html = ReactDOMServer.renderToString(page);
-    } finally {
-      vi.unstubAllGlobals();
-    }
-    expect(html).toContain('data-testid="preview"');
-
-    const container = document.createElement('div');
-    container.innerHTML = html;
-    document.body.append(container);
-    const errors: unknown[] = [];
-    const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
-      errors.push(args);
-    });
-    let root: ReactDOMClient.Root | undefined;
-    try {
-      await act(async () => {
-        root = ReactDOMClient.hydrateRoot(container, page, {
-          onRecoverableError: (error) => errors.push(error),
-        });
-      });
-      const previews = container.querySelectorAll('[data-testid="preview"]');
+      expect(page.errors).toEqual([]);
+      // Only the portal's container is left in the slot, holding the client's component.
+      expect(page.slot.childNodes).toHaveLength(1);
+      const previews = page.slot.querySelectorAll(
+        '[data-preview-container] > [data-testid="preview"]',
+      );
       expect(previews).toHaveLength(1);
-      expect(container.querySelector('[data-testid="loading"]')?.contains(previews[0])).toBe(true);
-      expect(counts.mounts).toBe(1);
-      expect(errors).toEqual([]);
+      expect(counts).toEqual({ mounts: 1, unmounts: 0 });
     } finally {
-      consoleError.mockRestore();
-      act(() => root?.unmount());
-      container.remove();
+      page.cleanup();
+    }
+  });
+
+  it('keeps the server HTML in the slot until the component has committed', async () => {
+    let resolve: () => void = () => {};
+    const loaded = new Promise<void>((done) => {
+      resolve = done;
+    });
+    function Suspending() {
+      React.use(loaded);
+      return <span data-testid="preview" data-id="client" />;
+    }
+    const page = await hydrateLoadingPage(Suspending);
+    try {
+      // The server's component shows while the client's loads.
+      expect(page.errors).toEqual([]);
+      const before = page.slot.querySelectorAll<HTMLElement>('[data-testid="preview"]');
+      expect(before).toHaveLength(1);
+      expect(before[0].dataset.id).toBe('1');
+
+      await act(async () => {
+        resolve();
+        await loaded;
+      });
+      const after = page.slot.querySelectorAll<HTMLElement>('[data-testid="preview"]');
+      expect(after).toHaveLength(1);
+      expect(after[0].dataset.id).toBe('client');
+      expect(page.slot.childNodes).toHaveLength(1);
+    } finally {
+      page.cleanup();
     }
   });
 
@@ -143,30 +154,21 @@ describe('PreviewSlot', () => {
       useCodeFallback(props);
       return <div data-testid="loading" />;
     }
-    function BareContent() {
-      return <div data-testid="content" />;
-    }
     render(
-      <CodeHighlighterClient
-        variants={['Default']}
-        precompute={readyCode}
-        enhanceAfter="init"
-        components={{ Default: <Preview /> }}
-        fallback={<Bare component={toPreviewSlot('Default', <Preview />)} />}
-      >
-        <BareContent />
-      </CodeHighlighterClient>,
+      <SwappingPage Preview={Preview} fallback={Bare}>
+        <div data-testid="content" />
+      </SwappingPage>,
     );
     await screen.findByTestId('content');
     expect(counts.mounts).toBe(0);
   });
 
   it('mounts the next variant, and unmounts the last, when the content changes variant', async () => {
-    const a = makePreview('a');
-    const b = makePreview('b');
+    const herbs = makePreview('herbs');
+    const shrubs = makePreview('shrubs');
     let select: (variant: string) => void = () => {};
     function Switching() {
-      const [variant, setVariant] = React.useState('A');
+      const [variant, setVariant] = React.useState('Herbs');
       React.useEffect(() => {
         select = setVariant;
       }, []);
@@ -174,22 +176,117 @@ describe('PreviewSlot', () => {
     }
     render(
       <CodeHighlighterClient
-        variants={['A', 'B']}
+        variants={['Herbs', 'Shrubs']}
         precompute={twoVariants}
         enhanceAfter="init"
-        components={{ A: <a.Preview />, B: <b.Preview /> }}
-        fallback={<Loading component={toPreviewSlot('A', <a.Preview />)} />}
+        components={{ Herbs: <herbs.Preview />, Shrubs: <shrubs.Preview /> }}
+        fallback={<Loading component={toPreviewSlot('Herbs', <herbs.Preview />)} />}
       >
         <Switching />
       </CodeHighlighterClient>,
     );
     await screen.findByTestId('content');
-    expect(a.counts).toEqual({ mounts: 1, unmounts: 0 });
+    expect(herbs.counts).toEqual({ mounts: 1, unmounts: 0 });
 
-    act(() => select('B'));
-    await screen.findByTestId('b');
-    await waitFor(() => expect(a.counts.unmounts).toBe(1));
-    expect(b.counts.mounts).toBe(1);
-    expect(screen.queryByTestId('a')).toBeNull();
+    act(() => select('Shrubs'));
+    await screen.findByTestId('shrubs');
+    await waitFor(() => expect(herbs.counts.unmounts).toBe(1));
+    expect(shrubs.counts.mounts).toBe(1);
+    expect(screen.queryByTestId('herbs')).toBeNull();
+  });
+
+  it('gives the component the coordinated fallback while the fallback shows, and not after', async () => {
+    const nested: boolean[] = [];
+    function Preview() {
+      const inFallback = React.useContext(CoordinatedFallbackContext) !== undefined;
+      React.useEffect(() => {
+        nested.push(inFallback);
+      }, [inFallback]);
+      return <span data-testid="preview" />;
+    }
+    // A highlighter nested in the component waits for this one's fallback…
+    const view = render(createLoadingPage(Preview));
+    await screen.findByTestId('preview');
+    expect(screen.getByTestId('loading').contains(screen.getByTestId('preview'))).toBe(true);
+    expect(nested).toEqual([true]);
+    view.unmount();
+
+    // …and once this one has swapped, swaps on its own.
+    nested.length = 0;
+    render(<SwappingPage Preview={Preview} />);
+    await screen.findByTestId('content');
+    expect(nested).toEqual([false]);
+  });
+
+  it('renders a slot inside the component inline', async () => {
+    function Preview() {
+      return (
+        <span data-testid="preview">{toPreviewSlot('Inner', <span data-testid="inner" />)}</span>
+      );
+    }
+    render(<SwappingPage Preview={Preview} />);
+    await screen.findByTestId('content');
+    expect(screen.getByTestId('preview').contains(screen.getByTestId('inner'))).toBe(true);
+  });
+
+  it('shows the component in the first of two slots', async () => {
+    const { Preview, counts } = makePreview();
+    function Twice() {
+      const component = toPreviewSlot('Default', <Preview />);
+      return (
+        <div data-testid="content">
+          <div data-testid="first">{component}</div>
+          <div data-testid="second">{component}</div>
+        </div>
+      );
+    }
+    render(
+      <SwappingPage Preview={Preview}>
+        <Twice />
+      </SwappingPage>,
+    );
+    await screen.findByTestId('content');
+    expect(screen.getByTestId('first').contains(screen.getByTestId('preview'))).toBe(true);
+    expect(screen.getByTestId('second').textContent).toBe('');
+    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+  });
+
+  it('keeps the component mounted while its slot is hidden, until the slot is removed', async () => {
+    const { Preview, counts } = makePreview();
+    let setMode: (mode: 'visible' | 'hidden') => void = () => {};
+    let setPresent: (present: boolean) => void = () => {};
+    function Hiding() {
+      const [mode, setModeState] = React.useState<'visible' | 'hidden'>('visible');
+      const [present, setPresentState] = React.useState(true);
+      React.useEffect(() => {
+        setMode = setModeState;
+        setPresent = setPresentState;
+      }, []);
+      return present ? (
+        <React.Activity mode={mode}>
+          <Content />
+        </React.Activity>
+      ) : null;
+    }
+    render(
+      <SwappingPage Preview={Preview}>
+        <Hiding />
+      </SwappingPage>,
+    );
+    await screen.findByTestId('content');
+
+    act(() => setMode('hidden'));
+    await afterCommit();
+    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+    expect(screen.getByTestId('preview').dataset.id).toBe('1');
+
+    act(() => setMode('visible'));
+    expect(screen.getByTestId('content').contains(screen.getByTestId('preview'))).toBe(true);
+    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+
+    act(() => setMode('hidden'));
+    await afterCommit();
+    act(() => setPresent(false));
+    await waitFor(() => expect(counts.unmounts).toBe(1));
   });
 });

@@ -185,7 +185,10 @@ Nesting the markdown exposes a few pipeline limits:
   focused region, so write `@focus-start @padding 1` to get a window that actually folds.
 - A demo's preview stays mounted when the code content replaces the loading fallback:
   `CodeHighlighterClient` renders each variant's component through a portal into the
-  `PreviewSlot` the fallback or the content shows it in (`CodeHighlighter/PreviewSlot.tsx`).
+  `PreviewSlot` the fallback or the content shows it in (`CodeHighlighter/PreviewSlot.tsx`,
+  `CodeHighlighter/usePreviewHost.tsx`). The component's React parent is the highlighter, so
+  a wrapper the demo's `Content` puts around the slot doesn't reach it, and the browser mounts
+  it fresh after hydration (the server's HTML shows until it has).
   The rest of the demo still remounts, so E2E tests that use its code section must wait for
   the content first: the tabs stop being disabled, and an inline copy button is relabeled
   from `Copy code` to `Copy <file> source`.

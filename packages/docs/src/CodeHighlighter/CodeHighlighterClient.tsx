@@ -15,8 +15,9 @@ import type { CodeHighlighterContextType, PreParsedCacheEntry } from './CodeHigh
 import { maybeCodeInitialData } from '../pipeline/loadIsomorphicCodeVariant/maybeCodeInitialData';
 import { hasAllVariants } from '../pipeline/loadIsomorphicCodeVariant/hasAllCodeVariants';
 import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
-import { PreviewPortalsContext, usePreviewHost } from './PreviewSlot';
-import { toPreviewSlots } from './previewSlots';
+import { PreviewPortalsContext } from './PreviewPortalsContext';
+import { usePreviewHost } from './usePreviewHost';
+import { toPreviewSlots } from './toPreviewSlots';
 import { useControlledCode } from '../CodeControllerContext';
 import type { Selection } from '../CodeControllerContext';
 import {
@@ -1658,6 +1659,12 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
   // fallback or the content shows it in, so it stays mounted across the swap
   // (see `PreviewSlot`). The content gets the slots in place of the components.
   const { portals: previewPortals, previews } = usePreviewHost(bridgedComponents);
+  // What the highlighter's contexts hold above it: the components get, through these
+  // and the swap's own, what a slot on the shown side of the swap would get.
+  const outerCoordinatedFallback = React.useContext(CoordinatedFallbackContext);
+  const outerFallback = React.useContext(CodeHighlighterFallbackContext);
+  const outerContext = React.useContext(CodeHighlighterContext);
+  const outerContent = React.useContext(CoordinatedContentContext);
   const slottedComponents = React.useMemo(
     () => toPreviewSlots(bridgedComponents),
     [bridgedComponents],
@@ -1750,9 +1757,32 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
   // its own chunk after the swap, covered by the fallback it inherits via context.
   // The components render beside it, through portals, so the swap leaves them be.
   return (
-    <PreviewPortalsContext.Provider value={previewPortals}>
-      {showFallback ? fallbackNode : contentNode}
-      {previews}
-    </PreviewPortalsContext.Provider>
+    <React.Fragment>
+      <PreviewPortalsContext.Provider value={previewPortals}>
+        {showFallback ? fallbackNode : contentNode}
+      </PreviewPortalsContext.Provider>
+      {/*
+        The components, under the contexts the shown side of the swap provides, so a
+        highlighter nested in one still waits for an outer, still-loading fallback; with
+        no slot registry, so a slot inside one never registers here.
+      */}
+      <PreviewPortalsContext.Provider value={undefined}>
+        <CoordinatedFallbackContext.Provider
+          value={showFallback ? coordinatedFallbackContext : outerCoordinatedFallback}
+        >
+          <CodeHighlighterFallbackContext.Provider
+            value={showFallback ? fallbackContext : outerFallback}
+          >
+            <CodeHighlighterContext.Provider value={showFallback ? outerContext : context}>
+              <CoordinatedContentContext.Provider
+                value={showFallback ? outerContent : contentContext}
+              >
+                {previews}
+              </CoordinatedContentContext.Provider>
+            </CodeHighlighterContext.Provider>
+          </CodeHighlighterFallbackContext.Provider>
+        </CoordinatedFallbackContext.Provider>
+      </PreviewPortalsContext.Provider>
+    </React.Fragment>
   );
 }
