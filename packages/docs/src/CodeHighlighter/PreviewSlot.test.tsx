@@ -44,7 +44,7 @@ async function hydrateLoadingPage(Preview: React.ComponentType) {
       onRecoverableError: (error) => errors.push(error),
     });
   });
-  const slot = container.querySelector<HTMLElement>('[data-preview-slot]');
+  const slot = container.querySelector<HTMLElement>('fg-preview-slot');
   if (!slot) {
     throw new Error('No slot in the hydrated page');
   }
@@ -108,9 +108,7 @@ describe('PreviewSlot', () => {
       expect(page.errors).toEqual([]);
       // Only the portal's container is left in the slot, holding the client's component.
       expect(page.slot.childNodes).toHaveLength(1);
-      const previews = page.slot.querySelectorAll(
-        '[data-preview-container] > [data-testid="preview"]',
-      );
+      const previews = page.slot.querySelectorAll('fg-preview > [data-testid="preview"]');
       expect(previews).toHaveLength(1);
       expect(counts).toEqual({ mounts: 1, unmounts: 0 });
     } finally {

@@ -61,7 +61,7 @@ describe('usePreviewHost', () => {
 
     const slot = addSlot();
     act(() => portals.register('Herbs', slot));
-    expect(slot.querySelector('[data-preview-container] > [data-testid="herbs"]')).not.toBeNull();
+    expect(slot.querySelector('fg-preview > [data-testid="herbs"]')).not.toBeNull();
   });
 
   it('shows the component in the first slot in the document, whatever the order they register in', () => {

@@ -4,6 +4,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import type { Components } from './types';
 import type { PreviewPortals } from './PreviewPortalsContext';
+import { PREVIEW_CONTAINER_TAG } from './PreviewSlot';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
@@ -83,8 +84,7 @@ export function usePreviewHost(components: Components | undefined) {
   const containerFor = React.useCallback((variant: string) => {
     let container = containersRef.current.get(variant);
     if (!container) {
-      container = document.createElement('span');
-      container.setAttribute('data-preview-container', '');
+      container = document.createElement(PREVIEW_CONTAINER_TAG);
       container.style.display = 'contents';
       containersRef.current.set(variant, container);
     }

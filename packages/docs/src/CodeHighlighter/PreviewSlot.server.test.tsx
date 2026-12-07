@@ -15,7 +15,7 @@ function loadingPageHtml(): string {
 describe('PreviewSlot on the server', () => {
   it('renders the component inline, in the slot and its container', async () => {
     expect(loadingPageHtml()).toMatch(
-      /<span data-preview-slot="" style="display:contents"><span data-preview-container="" style="display:contents"><span data-testid="preview" data-id="1">preview<\/span><\/span><\/span>/,
+      /<fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview<\/span><\/fg-preview><\/fg-preview-slot>/,
     );
     await expect(loadingPageHtml()).toMatchFileSnapshot('./__snapshots__/PreviewSlot.server.html');
   });

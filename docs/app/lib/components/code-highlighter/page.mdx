@@ -216,8 +216,9 @@ the content's `useDemo` returns): render it where the preview goes, and
 `CodeHighlighter` renders the component once, through a portal it moves into the slot
 on the page (the first, if you render it twice). On the server the slot renders the
 component inline, so the HTML carries it. The slot and the portal's container are
-`display: contents` spans around the component's own elements, so styles that target
-the preview's direct children see them.
+`display: contents` custom elements (`<fg-preview-slot>` and `<fg-preview>`) around the
+component's own: they add no box, and leave the HTML as valid as the component's own,
+but styles that target the preview's direct children see them.
 
 Because the portal is the highlighter's, not the slot's:
 
