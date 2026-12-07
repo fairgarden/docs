@@ -99,6 +99,12 @@ type AbstractCreateDemoOptions<T extends {}> = {
   editActivation?: CodeHighlighterProps<{}>['editActivation'];
   fallbackUsesExtraFiles?: boolean;
   fallbackUsesAllVariants?: boolean;
+  /**
+   * Keep the `DemoContentLoading` mounted and render the `DemoContent` inside it
+   * once ready (see `CodeHighlighter`'s `hostContent`), so a demo's preview
+   * mounts once.
+   */
+  hostContent?: boolean;
   loadCodeMeta?: LoadCodeMeta;
   loadVariantMeta?: LoadVariantMeta;
   loadSource?: LoadSource;
@@ -262,6 +268,7 @@ export function abstractCreateDemo<T extends {}>(
         controlled={options.controlled}
         fallbackUsesExtraFiles={options.fallbackUsesExtraFiles}
         fallbackUsesAllVariants={options.fallbackUsesAllVariants}
+        hostContent={options.hostContent}
       />
     );
 

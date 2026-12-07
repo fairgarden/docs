@@ -7,6 +7,7 @@ import { resolveCollapsedFrameType } from '../pipeline/parseSource/frameVisibili
 import { isFrameSpan } from '../pipeline/parseSource/isFrameSpan';
 import { hastToJsx } from '../pipeline/hastUtils';
 import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
+import { HostedContentContext } from './HostedContentContext';
 
 /**
  * Render-time "collapse to empty" for the loading placeholder: demotes every
@@ -78,6 +79,14 @@ export interface UseCodeFallbackResult {
    * attributes. `null` when there's no source to paint.
    */
   code?: React.ReactNode;
+  /**
+   * With the surrounding `CodeHighlighter`'s `hostContent`, the `Content` once it
+   * is ready, to render in place of the loading code: the `ContentLoading` stays
+   * mounted through that change, so what it draws around the code (a live
+   * preview) mounts once and keeps its state. `null` until then, and always
+   * without `hostContent`, where the content replaces the `ContentLoading`.
+   */
+  content?: React.ReactNode;
 }
 
 export interface UseCodeFallbackVariantResult {
@@ -162,6 +171,7 @@ function convertVariantSource(
  */
 export function useCodeFallback(props?: UseCodeFallbackProps): UseCodeFallbackResult {
   const ctx = React.useContext(CodeHighlighterFallbackContext);
+  const content = React.useContext(HostedContentContext) ?? null;
   const { setFallbackHasts, onHookCalled } = ctx || {};
   const variantName = props?.initialVariant;
   const mainFile = props?.initialFilename || props?.fileNames?.[0];
@@ -237,7 +247,7 @@ export function useCodeFallback(props?: UseCodeFallbackProps): UseCodeFallbackRe
   ]);
 
   if (!props) {
-    return {};
+    return { content };
   }
 
   const collapseToEmpty = props.collapseToEmpty === true;
@@ -279,5 +289,6 @@ export function useCodeFallback(props?: UseCodeFallbackProps): UseCodeFallbackRe
     extraVariants: resolvedExtraVariants,
     collapsed: props.fallbackCollapsed,
     code,
+    content,
   };
 }

@@ -183,13 +183,11 @@ Nesting the markdown exposes a few pipeline limits:
   `useCodeWindow` demos (`Pre` accepts a `Content` and `ContentLoading` override), so focus
   collapsing is demoed from plain fences. Authored MDX fences keep 25 lines of padding around a
   focused region, so write `@focus-start @padding 1` to get a window that actually folds.
-- This site's demos give `ContentLoading` and `Content` as two components, so a demo's
-  preview remounts, and loses its state, when the code content replaces the loading fallback.
-  E2E tests that interact with a preview must wait for the content first: the tabs stop being
-  disabled, and an inline copy button is relabeled from `Copy code` to `Copy <file> source`.
-  `CodeHighlighterClient` renders both in the same place, so one component given as both stays
-  mounted (`useContentLoading` tells it which side shows); keep the two under the same
-  providers, or that breaks.
+- A demo's preview remounts, and loses its state, when the code content replaces the loading
+  fallback. E2E tests that interact with a preview must wait for the content first: the tabs
+  stop being disabled, and an inline copy button is relabeled from `Copy code` to
+  `Copy <file> source`. This site's demos don't use `hostContent`, the option that keeps the
+  `ContentLoading` mounted and renders the content inside it (`useCodeFallback(props).content`).
 - Keep the fixed waits in live-editing e2e tests (`demo-live/test.ts`, `live-garden/test.ts`).
   While the editing engine warms up, the browser accepts keystrokes the engine never hears,
   and no DOM state tells the two apart. Retrying the edit does not help either: retyping the

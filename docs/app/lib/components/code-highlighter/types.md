@@ -42,6 +42,7 @@ never reaches the path that renders precomputed content.
 | forceClient             | `boolean`                                      | -         | Force client-side rendering even when server rendering is available                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | globalsCode             | `(string \| Code)[]`                           | -         | Global static code snippets to inject, typically for styling or tooling                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | highlightAfter          | `'init' \| 'stream' \| 'hydration' \| 'idle'`  | `'idle'`  | When to perform syntax highlighting and code processing                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| hostContent             | `boolean`                                      | `false`   | Keep the `ContentLoading` mounted when the content is ready, and render the&#xA;`Content` inside it, where it renders `useCodeFallback(props).content`,&#xA;instead of replacing it. What the `ContentLoading` draws, such as a live&#xA;preview, then mounts once and keeps its state, while the `Content` still&#xA;loads in its own chunk. Without a `ContentLoading`, the `Content` renders&#xA;as usual.                                                                                                               |
 | initialDisabled         | `boolean`                                      | -         | Start the editable code read-only. Threaded into `contentProps`; `useCode` seeds its&#xA;`editable` toggle from it (a reader flips it back with `setEditable`). Runtime-only.                                                                                                                                                                                                                                                                                                                                               |
 | initialVariant          | `string`                                       | -         | Default variant to show on first load                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | language                | `string`                                       | -         | Language for syntax highlighting (e.g., 'tsx', 'css'). When provided, fileName is not required for parsing.                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -248,25 +249,6 @@ so this hook simply passes props through.
 type ReturnValue = UseCodeFallbackResult;
 ```
 
-### useContentLoading
-
-Whether the nearest `CodeHighlighter` is showing its loading fallback.
-
-The highlighter renders its `ContentLoading` and its `Content` in the same
-place, so one component given as both stays mounted when the content is
-ready, keeping its state, where two different components replace each
-other. That component tells the two apart with this hook: render the parts
-that need the content's data (and call `useCodeFallback(props)` from the
-part that draws the loading code) only on its side of the swap.
-
-`false` outside a highlighter.
-
-**useContentLoading Return Value:**
-
-```tsx
-type ReturnValue = boolean;
-```
-
 ## Additional Types
 
 ### UseCodeFallbackResult
@@ -305,6 +287,14 @@ type UseCodeFallbackResult = {
    * attributes. `null` when there's no source to paint.
    */
   code?: React.ReactNode;
+  /**
+   * With the surrounding `CodeHighlighter`'s `hostContent`, the `Content` once it
+   * is ready, to render in place of the loading code: the `ContentLoading` stays
+   * mounted through that change, so what it draws around the code (a live
+   * preview) mounts once and keeps its state. `null` until then, and always
+   * without `hostContent`, where the content replaces the `ContentLoading`.
+   */
+  content?: React.ReactNode;
 };
 ```
 
@@ -355,6 +345,16 @@ type CodeClientRenderingProps = {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
+  /**
+   * Keep the `ContentLoading` mounted when the content is ready, and render the
+   * `Content` inside it, where it renders `useCodeFallback(props).content`,
+   * instead of replacing it. What the `ContentLoading` draws, such as a live
+   * preview, then mounts once and keeps its state, while the `Content` still
+   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
+   * as usual.
+   * @default false
+   */
+  hostContent?: boolean;
 };
 ```
 
@@ -549,6 +549,16 @@ type CodeHighlighterBaseProps<T extends {}> = {
   Content: React.ComponentType<ContentProps<T>>;
   /** Additional props passed to the Content component */
   contentProps?: T;
+  /**
+   * Keep the `ContentLoading` mounted when the content is ready, and render the
+   * `Content` inside it, where it renders `useCodeFallback(props).content`,
+   * instead of replacing it. What the `ContentLoading` draws, such as a live
+   * preview, then mounts once and keeps its state, while the `Content` still
+   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
+   * as usual.
+   * @default false
+   */
+  hostContent?: boolean;
 };
 ```
 
@@ -646,6 +656,16 @@ type CodeHighlighterClientProps = {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
+  /**
+   * Keep the `ContentLoading` mounted when the content is ready, and render the
+   * `Content` inside it, where it renders `useCodeFallback(props).content`,
+   * instead of replacing it. What the `ContentLoading` draws, such as a live
+   * preview, then mounts once and keeps its state, while the `Content` still
+   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
+   * as usual.
+   * @default false
+   */
+  hostContent?: boolean;
 };
 ```
 
@@ -781,6 +801,16 @@ type CodeHighlighterProps<T extends {}> = {
   Content: React.ComponentType<ContentProps<T>>;
   /** Additional props passed to the Content component */
   contentProps?: T;
+  /**
+   * Keep the `ContentLoading` mounted when the content is ready, and render the
+   * `Content` inside it, where it renders `useCodeFallback(props).content`,
+   * instead of replacing it. What the `ContentLoading` draws, such as a live
+   * preview, then mounts once and keeps its state, while the `Content` still
+   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
+   * as usual.
+   * @default false
+   */
+  hostContent?: boolean;
 };
 ```
 
@@ -869,6 +899,16 @@ type CodeRenderingProps<T extends {}> = {
   Content: React.ComponentType<ContentProps<T>>;
   /** Additional props passed to the Content component */
   contentProps?: T;
+  /**
+   * Keep the `ContentLoading` mounted when the content is ready, and render the
+   * `Content` inside it, where it renders `useCodeFallback(props).content`,
+   * instead of replacing it. What the `ContentLoading` draws, such as a live
+   * preview, then mounts once and keeps its state, while the `Content` still
+   * loads in its own chunk. Without a `ContentLoading`, the `Content` renders
+   * as usual.
+   * @default false
+   */
+  hostContent?: boolean;
 };
 ```
 
@@ -1482,5 +1522,5 @@ type VariantSource = string | HastRoot | { hastJson: string } | { hastCompressed
 
 ## Export Groups
 
-- `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `useContentLoading`, `mergeComments`, `CodeHighlighter`
+- `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `mergeComments`, `CodeHighlighter`
 - `CodeHighlighterTypes`: `Components`, `Transforms`, `ExternalImportItem`, `Externals`, `HastRoot`, `VariantSource`, `VariantExtraFiles`, `VariantCode`, `Code`, `CollapseMap`, `ControlledVariantExtraFiles`, `ControlledVariantCode`, `ControlledCode`, `ContentProps`, `Fallbacks`, `ContentLoadingFile`, `ContentLoadingVariant`, `BaseContentLoadingProps`, `ContentLoadingProps`, `LoadCodeMeta`, `LoadVariantMeta`, `LoadSource`, `TransformSource`, `ParseSource`, `SourceTransformer`, `SourceTransformers`, `SourceComments`, `SourceEnhancer`, `SourceEnhancers`, `SourceEnhancerFunction`, `SourceEnhancerObject`, `SyncSourceEnhancerObject`, `LoadFileOptions`, `LoadVariantOptions`, `LoadFallbackCodeOptions`, `CodeIdentityProps`, `CodeContentProps`, `CodeLoadingProps`, `CodeFunctionProps`, `CodeRenderingProps`, `CodeClientRenderingProps`, `CodeHighlighterBaseProps`, `CodeHighlighterClientProps`, `CodeHighlighterProps`

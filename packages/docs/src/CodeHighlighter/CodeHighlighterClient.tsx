@@ -15,7 +15,7 @@ import type { CodeHighlighterContextType, PreParsedCacheEntry } from './CodeHigh
 import { maybeCodeInitialData } from '../pipeline/loadIsomorphicCodeVariant/maybeCodeInitialData';
 import { hasAllVariants } from '../pipeline/loadIsomorphicCodeVariant/hasAllCodeVariants';
 import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
-import { ContentLoadingContext } from './ContentLoadingContext';
+import { HostedContentContext } from './HostedContentContext';
 import { useControlledCode } from '../CodeControllerContext';
 import type { Selection } from '../CodeControllerContext';
 import {
@@ -1535,14 +1535,12 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     skipFallback: props.skipFallback,
   });
 
-  // What each context the swap provides holds above this highlighter. The side
-  // of the swap that does not provide a context passes this value on, so its
-  // subtree reads exactly what it would with no provider (a nested
-  // highlighter's content still sees an outer, still-loading fallback).
+  // What the swap's fallback contexts hold above this highlighter: with
+  // `hostContent`, the `ContentLoading` keeps rendering after the swap, and
+  // from then on gets these, as a content would, so a nested highlighter in it
+  // no longer sees a still-loading fallback.
   const outerCoordinatedFallback = React.useContext(CoordinatedFallbackContext);
   const outerFallback = React.useContext(CodeHighlighterFallbackContext);
-  const outerContext = React.useContext(CodeHighlighterContext);
-  const outerContent = React.useContext(CoordinatedContentContext);
 
   // Validate that ContentLoading calls useCodeFallback(props). Child effects
   // fire before parent effects, so hookCalledRef is set by the time this runs.
@@ -1563,13 +1561,21 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     }
   }, [fallbackProvided]);
 
+  // `hostContent`: the `ContentLoading` stays mounted and renders the content
+  // inside it once ready (`useCodeFallback(props).content`), so what it draws
+  // mounts once.
+  const hostContent = !!props.hostContent && !!props.fallback;
+
   // Hand the loading `fallback` down to the content so a dynamically-imported
   // content (`LazyContent`) shows the *same* `ContentLoading` as its Suspense
   // fallback while its chunk loads - the placeholder the swap showed keeps
-  // covering the load, with no empty flash and no double render.
+  // covering the load, with no empty flash and no double render. Not when the
+  // content is hosted: it renders inside that `ContentLoading`, which covers
+  // the load itself.
+  const contentFallback = hostContent ? undefined : props.fallback;
   const contentContext = React.useMemo(
-    () => ({ hoisted, reportReady: reportContentReady, fallback: props.fallback }),
-    [hoisted, reportContentReady, props.fallback],
+    () => ({ hoisted, reportReady: reportContentReady, fallback: contentFallback }),
+    [hoisted, reportContentReady, contentFallback],
   );
 
   // Per-highlighter pre-parsed HAST cache. Lives in a ref so the same Map
@@ -1709,6 +1715,23 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     ],
   );
 
+  // With `hostContent`, the content the `ContentLoading` renders inside it:
+  // `null` until ready. It resets the context, so a `ContentLoading` inside it
+  // never renders this content again.
+  const hostedContent = React.useMemo(
+    () =>
+      hostContent && !showFallback ? (
+        <HostedContentContext.Provider value={undefined}>
+          <CodeHighlighterContext.Provider value={context}>
+            <CoordinatedContentContext.Provider value={contentContext}>
+              {props.children}
+            </CoordinatedContentContext.Provider>
+          </CodeHighlighterContext.Provider>
+        </HostedContentContext.Provider>
+      ) : null,
+    [hostContent, showFallback, context, contentContext, props.children],
+  );
+
   if (!props.variants && !props.components && !activeCode) {
     throw new Errors.ErrorCodeHighlighterClientMissingData();
   }
@@ -1721,40 +1744,54 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     hookCalledRef.current = false;
   }
 
-  // Show the fallback OR the content (swap on data-readiness), both in the same
-  // place under the same providers, so the swap changes only which element fills
-  // the slot and what the contexts hold. A `ContentLoading` and a `Content` of
-  // different types replace each other there; one component given as both stays
-  // mounted, keeping its state, and tells the sides apart with
-  // `useContentLoading`.
-  //
-  // The fallback side provides the generic `CoordinatedFallbackContext` (so a
-  // nested CodeHighlighter detects it via `useCoordinatedSwap` and suppresses its
-  // own swap, collapsing the fallback→content→fallback→content flicker) alongside
-  // the CH-specific fallback context that `useCodeFallback` reads to hoist.
-  //
-  // The content side provides `CodeHighlighterContext` and
-  // `CoordinatedContentContext`. A dynamically-imported content (`LazyContent`)
-  // reads the loading `fallback` from the latter and shows it while its
-  // `import()` resolves, so swapping to it never flashes empty, and loads its own
-  // chunk after the swap.
-  return (
-    <ContentLoadingContext.Provider value={showFallback}>
+  // Provide the generic `CoordinatedFallbackContext` (so a nested CodeHighlighter
+  // detects it via `useCoordinatedSwap` and suppresses its own swap, collapsing
+  // the fallback→content→fallback→content flicker) alongside the CH-specific
+  // fallback context that `useCodeFallback` reads to hoist.
+  const fallbackNode = (
+    <CoordinatedFallbackContext.Provider value={coordinatedFallbackContext}>
+      <CodeHighlighterFallbackContext.Provider value={fallbackContext}>
+        {props.fallback}
+      </CodeHighlighterFallbackContext.Provider>
+    </CoordinatedFallbackContext.Provider>
+  );
+
+  // The content subtree. A dynamically-imported content (`LazyContent`) reads the
+  // loading `fallback` from `CoordinatedContentContext` and shows it as its own
+  // Suspense fallback while its `import()` resolves - so swapping to it never
+  // flashes empty.
+  const contentNode = (
+    <CodeHighlighterContext.Provider value={context}>
+      <CoordinatedContentContext.Provider value={contentContext}>
+        {props.children}
+      </CoordinatedContentContext.Provider>
+    </CodeHighlighterContext.Provider>
+  );
+
+  // With `hostContent`, the `ContentLoading` stays mounted, and once the
+  // content is ready it is handed the content to render inside it.
+  if (hostContent) {
+    return (
       <CoordinatedFallbackContext.Provider
         value={showFallback ? coordinatedFallbackContext : outerCoordinatedFallback}
       >
         <CodeHighlighterFallbackContext.Provider
           value={showFallback ? fallbackContext : outerFallback}
         >
-          <CodeHighlighterContext.Provider value={showFallback ? outerContext : context}>
-            <CoordinatedContentContext.Provider
-              value={showFallback ? outerContent : contentContext}
-            >
-              {showFallback ? props.fallback : props.children}
-            </CoordinatedContentContext.Provider>
-          </CodeHighlighterContext.Provider>
+          <HostedContentContext.Provider value={hostedContent}>
+            {props.fallback}
+          </HostedContentContext.Provider>
         </CodeHighlighterFallbackContext.Provider>
       </CoordinatedFallbackContext.Provider>
-    </ContentLoadingContext.Provider>
+    );
+  }
+
+  // Show the fallback OR the content (swap on data-readiness). The content loads
+  // its own chunk after the swap, covered by the fallback it inherits via context.
+  // The fallback reads no hosted content, not even an outer highlighter's.
+  return showFallback ? (
+    <HostedContentContext.Provider value={undefined}>{fallbackNode}</HostedContentContext.Provider>
+  ) : (
+    contentNode
   );
 }

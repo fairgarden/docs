@@ -86,6 +86,7 @@ export function createClientProps<T extends {}>(
     highlightAfter: highlightAfter || 'idle',
     enhanceAfter: enhanceAfter || 'idle',
     skipFallback: props.skipFallback,
+    hostContent: props.hostContent,
     controlled: props.controlled,
     editActivation: props.editActivation,
     residualFallbacks: props.residualFallbacks,
