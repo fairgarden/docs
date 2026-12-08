@@ -227,7 +227,7 @@ describe('CodeHighlighter with a ContentFrame', () => {
     expect(showShrubs.disabled).toBe(false);
     act(() => showShrubs.click());
 
-    // The preview and the code change together.
+    // The preview follows the selection at once, and so does the code with no swap delay.
     const preview = await screen.findByTestId('shrubs');
     expect(screen.getByTestId('preview').contains(preview)).toBe(true);
     expect(screen.queryByTestId('herbs')).toBeNull();
