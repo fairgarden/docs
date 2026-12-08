@@ -1,41 +1,36 @@
 /**
  * @vitest-environment jsdom
  *
- * A variant's component stays mounted across the fallback→content swap: the
- * fallback and the content render it through a `PreviewSlot`, and
- * `CodeHighlighterClient` renders it once, through a portal it moves between them.
+ * How a `PreviewSlot` behaves around the swap: hydrating the server's HTML, slots that
+ * render nothing, nest, repeat or hide. The user-facing cases (the preview staying
+ * mounted, switching variant) are in `user.spec.tsx`.
  */
 import * as React from 'react';
 import * as ReactDOMClient from 'react-dom/client';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, act, waitFor } from '@testing-library/react';
-import { CodeHighlighterClient } from './CodeHighlighterClient';
 import { CoordinatedFallbackContext } from '../CoordinatedLazy/CoordinatedFallbackContext';
 import { useCodeFallback } from './useCodeFallback';
 import { toPreviewSlot } from './toPreviewSlots';
-import {
-  Content,
-  Loading,
-  createLoadingPage,
-  makePreview,
-  readyCode,
-  twoVariants,
-} from './PreviewSlot.testUtils';
+import { Content, SwappingPage, createLoadingPage, makePreview } from './PreviewSlot.testUtils';
 import type { ContentLoadingProps } from './types';
 
-// Written by `PreviewSlot.server.test.tsx`.
-const serverHtml = readFileSync(join(__dirname, '__snapshots__/PreviewSlot.server.html'), 'utf8');
+/**
+ * The server's HTML for `createLoadingPage`, as `PreviewSlot.server.test.tsx` shows it.
+ * Hydrating fails on a slot that no longer matches it.
+ */
+const SERVER_HTML =
+  '<div data-testid="loading"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>';
 
 beforeAll(() => {
+  // Lets `act` flush effects and updates.
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
 /** Hydrates the server's HTML for the loading page, with `Preview` on the client. */
 async function hydrateLoadingPage(Preview: React.ComponentType) {
   const container = document.createElement('div');
-  container.innerHTML = serverHtml;
+  container.innerHTML = SERVER_HTML;
   document.body.append(container);
   const errors: unknown[] = [];
   let root: ReactDOMClient.Root | undefined;
@@ -68,39 +63,7 @@ function afterCommit() {
   );
 }
 
-/** A highlighter that swaps once mounted, with one slot in its fallback and its content. */
-function SwappingPage(props: {
-  Preview: React.ComponentType;
-  fallback?: React.ComponentType<ContentLoadingProps<{}>>;
-  children?: React.ReactNode;
-}) {
-  const { Preview, fallback: Fallback = Loading, children = <Content /> } = props;
-  return (
-    <CodeHighlighterClient
-      variants={['Default']}
-      precompute={readyCode}
-      enhanceAfter="init"
-      components={{ Default: <Preview /> }}
-      fallback={<Fallback component={toPreviewSlot('Default', <Preview />)} />}
-    >
-      {children}
-    </CodeHighlighterClient>
-  );
-}
-
 describe('PreviewSlot', () => {
-  it('keeps the component mounted when the content replaces the fallback', async () => {
-    const { Preview, counts } = makePreview();
-    render(<SwappingPage Preview={Preview} />);
-    const content = await screen.findByTestId('content');
-    expect(screen.queryByTestId('loading')).toBeNull();
-    // The same instance, now inside the content, mounted once.
-    const preview = screen.getByTestId('preview');
-    expect(content.contains(preview)).toBe(true);
-    expect(preview.dataset.id).toBe('1');
-    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
-  });
-
   it('hydrates the server HTML without errors, and mounts the component once in its place', async () => {
     const { Preview, counts } = makePreview();
     const page = await hydrateLoadingPage(Preview);
@@ -159,38 +122,6 @@ describe('PreviewSlot', () => {
     );
     await screen.findByTestId('content');
     expect(counts.mounts).toBe(0);
-  });
-
-  it('mounts the next variant, and unmounts the last, when the content changes variant', async () => {
-    const herbs = makePreview('herbs');
-    const shrubs = makePreview('shrubs');
-    let select: (variant: string) => void = () => {};
-    function Switching() {
-      const [variant, setVariant] = React.useState('Herbs');
-      React.useEffect(() => {
-        select = setVariant;
-      }, []);
-      return <Content variant={variant} />;
-    }
-    render(
-      <CodeHighlighterClient
-        variants={['Herbs', 'Shrubs']}
-        precompute={twoVariants}
-        enhanceAfter="init"
-        components={{ Herbs: <herbs.Preview />, Shrubs: <shrubs.Preview /> }}
-        fallback={<Loading component={toPreviewSlot('Herbs', <herbs.Preview />)} />}
-      >
-        <Switching />
-      </CodeHighlighterClient>,
-    );
-    await screen.findByTestId('content');
-    expect(herbs.counts).toEqual({ mounts: 1, unmounts: 0 });
-
-    act(() => select('Shrubs'));
-    await screen.findByTestId('shrubs');
-    await waitFor(() => expect(herbs.counts.unmounts).toBe(1));
-    expect(shrubs.counts.mounts).toBe(1);
-    expect(screen.queryByTestId('herbs')).toBeNull();
   });
 
   it('gives the component the coordinated fallback while the fallback shows, and not after', async () => {

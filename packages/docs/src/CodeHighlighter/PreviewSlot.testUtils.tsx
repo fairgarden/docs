@@ -55,6 +55,26 @@ export function Content({ variant = 'Default' }: { variant?: string }) {
   return <div data-testid="content">{components?.[variant]}</div>;
 }
 
+/** A highlighter that swaps once mounted, with one slot in its fallback and its content. */
+export function SwappingPage(props: {
+  Preview: React.ComponentType;
+  fallback?: React.ComponentType<ContentLoadingProps<{}>>;
+  children?: React.ReactNode;
+}) {
+  const { Preview, fallback: Fallback = Loading, children = <Content /> } = props;
+  return (
+    <CodeHighlighterClient
+      variants={['Default']}
+      precompute={readyCode}
+      enhanceAfter="init"
+      components={{ Default: <Preview /> }}
+      fallback={<Fallback component={toPreviewSlot('Default', <Preview />)} />}
+    >
+      {children}
+    </CodeHighlighterClient>
+  );
+}
+
 /**
  * The page the server-render and hydration tests share: a highlighter still showing its
  * loading state (it swaps only when the browser is idle), with the given preview.

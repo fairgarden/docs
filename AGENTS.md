@@ -23,7 +23,7 @@ Always reference these instructions first and fallback to search or bash command
 - **Type checking**: `pnpm typescript` -- takes 10-15 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes. It only covers `packages/docs`; the docs site is type checked by `pnpm docs:build`.
 - **Linting**: `pnpm eslint` -- takes 5-10 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes.
 - **Formatting**: `pnpm prettier` -- always run before pushing code. Use `pnpm prettier:check` to check the whole tree without writing.
-- **Run tests**: `pnpm test --run` takes 25-40 seconds for ~4850 tests. **NEVER CANCEL**. Set timeout to 30+ minutes.
+- **Run tests**: `pnpm test --run` takes 25-40 seconds for ~5200 tests. **NEVER CANCEL**. Set timeout to 30+ minutes.
 - **Run specific tests**: `pnpm test --run loadServerCodeSource` or `pnpm test --run integration.test.ts` for targeted testing
 - **Run browser tests**: `pnpm test:browser --run` -- requires podman or docker. Starts a containerized Playwright server and runs browser tests against it.
 - **Run browser tests in CI**: In a `mcr.microsoft.com/playwright` container image, run `pnpm test:browser:unconfined` directly — no container engine needed. Only use in a CI environment.
@@ -188,7 +188,10 @@ Nesting the markdown exposes a few pipeline limits:
   `PreviewSlot` the fallback or the content shows it in (`CodeHighlighter/PreviewSlot.tsx`,
   `CodeHighlighter/usePreviewHost.tsx`). The component's React parent is the highlighter, so
   a wrapper the demo's `Content` puts around the slot doesn't reach it, and the browser mounts
-  it fresh after hydration (the server's HTML shows until it has).
+  it fresh after hydration (the server's HTML shows until it has). The slot and its container
+  are custom elements (`fg-preview-slot`, `fg-preview`): any `span` or `div` around arbitrary
+  content fails link-check's HTML validation somewhere, a `<div>` preview under a `span` or a
+  `div` in a `<p>`.
   The rest of the demo still remounts, so E2E tests that use its code section must wait for
   the content first: the tabs stop being disabled, and an inline copy button is relabeled
   from `Copy code` to `Copy <file> source`.

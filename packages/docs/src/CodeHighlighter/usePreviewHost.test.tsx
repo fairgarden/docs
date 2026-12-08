@@ -2,19 +2,15 @@
  * @vitest-environment jsdom
  */
 import * as React from 'react';
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, onTestFinished, vi } from 'vitest';
 import { render, act } from '@testing-library/react';
 import { usePreviewHost } from './usePreviewHost';
 import type { PreviewPortals } from './PreviewPortalsContext';
 import type { Components } from './types';
 
 beforeAll(() => {
+  // Lets `act` flush effects and updates.
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-});
-
-afterEach(() => {
-  document.body.replaceChildren();
-  vi.useRealTimers();
 });
 
 /** Renders a host for `components`, and returns the registry its slots would use. */
@@ -36,9 +32,10 @@ function renderHost(components: Components) {
 
 /** A slot on the page, as a `PreviewSlot` leaves it, holding the given server HTML. */
 function addSlot(html = '') {
-  const slot = document.createElement('span');
+  const slot = document.createElement('fg-preview-slot');
   slot.innerHTML = html;
   document.body.append(slot);
+  onTestFinished(() => slot.remove());
   return slot;
 }
 
@@ -100,9 +97,9 @@ describe('usePreviewHost', () => {
     const { portals } = renderHost({ Herbs });
     const slot = addSlot();
     act(() => portals.register('Herbs', slot));
-    const container = slot.firstElementChild as HTMLElement;
-    const inner = document.createElement('span');
-    container.append(inner);
+    const container = slot.firstElementChild;
+    const inner = document.createElement('fg-preview-slot');
+    container?.append(inner);
     act(() => portals.unregister('Herbs', slot));
     act(() => portals.register('Herbs', inner));
     expect(slot.firstElementChild).toBe(container);
@@ -153,6 +150,9 @@ describe('usePreviewHost', () => {
 
   it('leaves no timer behind when it unmounts', () => {
     vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const { portals, unmount } = renderHost({ Herbs });
     const slot = addSlot();
     act(() => portals.register('Herbs', slot));
