@@ -238,6 +238,10 @@ What the slot changes, because the portal is the highlighter's, not the slot's:
 - At the swap the component's DOM moves from one slot to the other, and leaves the
   page for a moment on the way: React state survives, but focus, an iframe's page and
   media playback don't.
+- CSS animations play once through both: the component's carry on from where the
+  server HTML's were, and again after the move, so an entrance animation doesn't repeat.
+  Animations that scripts drive, such as a canvas or the Web Animations API, start over
+  like the rest.
 - A component that mounts with its slot, on hydration or when the content shows another
   variant, renders a pass after the slot: effects in the `Content` or `ContentLoading`
   find the server's HTML in the slot, or nothing, not yet the component. Across the swap

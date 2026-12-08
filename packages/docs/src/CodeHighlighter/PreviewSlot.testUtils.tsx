@@ -55,31 +55,41 @@ export function Content({ variant = 'Default' }: { variant?: string }) {
   return <div data-testid="content">{components?.[variant]}</div>;
 }
 
-/**
- * A highlighter that swaps with its first render, or a moment after it with
- * `enhanceAfter="idle"`, with one slot in its fallback and its content.
- */
+/** A highlighter that swaps once mounted, with one slot in its fallback and its content. */
 export function SwappingPage(props: {
   Preview: React.ComponentType;
   fallback?: React.ComponentType<ContentLoadingProps<{}>>;
-  enhanceAfter?: 'init' | 'idle';
   children?: React.ReactNode;
 }) {
-  const {
-    Preview,
-    fallback: Fallback = Loading,
-    enhanceAfter = 'init',
-    children = <Content />,
-  } = props;
+  const { Preview, fallback: Fallback = Loading, children = <Content /> } = props;
   return (
     <CodeHighlighterClient
       variants={['Default']}
       precompute={readyCode}
-      enhanceAfter={enhanceAfter}
+      enhanceAfter="init"
       components={{ Default: <Preview /> }}
       fallback={<Fallback component={toPreviewSlot('Default', <Preview />)} />}
     >
       {children}
+    </CodeHighlighterClient>
+  );
+}
+
+/**
+ * A highlighter that holds its loading state until `swap`, and then swaps as soon as the
+ * browser is idle: for a preview that has mounted, and been seen, before the swap.
+ */
+export function HeldPage(props: { Preview: React.ComponentType; swap: boolean }) {
+  const { Preview, swap } = props;
+  return (
+    <CodeHighlighterClient
+      variants={['Default']}
+      precompute={readyCode}
+      enhanceAfter={swap ? 'idle' : undefined}
+      components={{ Default: <Preview /> }}
+      fallback={<Loading component={toPreviewSlot('Default', <Preview />)} />}
+    >
+      <Content />
     </CodeHighlighterClient>
   );
 }

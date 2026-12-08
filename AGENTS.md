@@ -191,6 +191,12 @@ Nesting the markdown exposes a few pipeline limits:
   the slot doesn't reach it. The slot and its container are custom elements (`fg-preview-slot`,
   `fg-preview`): any `span` or `div` around arbitrary content fails link-check's HTML
   validation somewhere, a `<div>` preview under a `span` or a `div` in a `<p>`.
+- The browser builds the client's copy of a preview's server HTML anew, and takes the preview
+  out of the document on its way to the content's slot. Both start its CSS animations over, so
+  `CodeHighlighter/carryAnimations.ts` puts them back where they were. jsdom has no
+  `getAnimations`, so this is tested in `*.browser.tsx` files. In jsdom tests `act` also runs
+  transitions to their end: to see what shows before a transition renders, make the update in
+  `flushSync` and look before `act` returns.
 - E2E tests that interact with a preview must still wait for the content first: the tabs stop
   being disabled, and an inline copy button is relabeled from `Copy code` to
   `Copy <file> source`. Until the browser has mounted the preview, it is the server's inert

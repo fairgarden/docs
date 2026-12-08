@@ -38,7 +38,14 @@ import { createParseSource } from '../pipeline/parseSource';
 import { preloadSourceEditingEngine } from '../useCode/useSourceEditing';
 import { preloadTransformEngine } from '../useCode/transformEngineCache';
 import { createCompressedFile } from '../pipeline/hastUtils/hastCompression.testUtils';
-import { Content, Loading, SwappingPage, makePreview, twoVariants } from './PreviewSlot.testUtils';
+import {
+  Content,
+  HeldPage,
+  Loading,
+  SwappingPage,
+  makePreview,
+  twoVariants,
+} from './PreviewSlot.testUtils';
 import { toPreviewSlot } from './toPreviewSlots';
 import type { Code, ContentProps, ControlledCode, HastRoot, ParseSource } from './types';
 
@@ -478,13 +485,14 @@ describe('CodeHighlighter demo preview', () => {
 
   it('keeps the preview a visitor already sees when the code replaces the loading state later', async () => {
     const { Preview, counts } = makePreview();
-    render(<SwappingPage Preview={Preview} enhanceAfter="idle" />);
+    const view = render(<HeldPage Preview={Preview} swap={false} />);
 
     // The loading state shows first, with the preview in it.
     const preview = screen.getByTestId('preview');
     expect(screen.getByTestId('loading').contains(preview)).toBe(true);
 
     // The same element, with the same state, is in the content once it arrives.
+    view.rerender(<HeldPage Preview={Preview} swap />);
     const content = await screen.findByTestId('content');
     expect(screen.getByTestId('preview')).toBe(preview);
     expect(content.contains(preview)).toBe(true);

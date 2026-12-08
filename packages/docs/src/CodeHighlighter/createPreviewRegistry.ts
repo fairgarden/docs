@@ -1,5 +1,7 @@
 import type { PreviewPortals } from './PreviewPortalsContext';
 import { PREVIEW_CONTAINER_TAG } from './PreviewSlot';
+import { carryAnimations, findCounterpart, readAnimations } from './carryAnimations';
+import type { PlayedAnimations } from './carryAnimations';
 
 /** What a registry asks its host (`usePreviewHost`) to do. */
 export interface PreviewRegistryEvents {
@@ -51,11 +53,15 @@ function clearServerHtml(container: HTMLElement) {
  * and goes with a container that moves on before then. A variant left without a slot is
  * reported once the commit is over, so a slot that replaces another in the same commit
  * takes the component over first.
+ *
+ * Neither the client's copy of the server's HTML nor a component in a new slot plays
+ * its CSS animations again (see `carryAnimations`).
  */
 export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewRegistry {
   const slots = new Map<string, HTMLElement[]>();
   const containers = new Map<string, HTMLElement>();
   const ready = new Set<string>();
+  const played = new Map<string, PlayedAnimations>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   function getContainer(variant: string) {
@@ -83,6 +89,11 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       if (from !== slot && !container.contains(slot)) {
         if (ready.has(variant)) {
           slot.replaceChildren(container);
+          // Back in the document, its animations would start over.
+          const before = played.get(variant);
+          if (before) {
+            carryAnimations(container, before, (element) => element);
+          }
         } else if (from && !slot.hasChildNodes()) {
           // The server's HTML beside it comes along, to show until the component is ready.
           slot.append(...Array.from(from.childNodes));
@@ -90,6 +101,7 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
           slot.prepend(container);
         }
       }
+      played.delete(variant);
       const covered = !ready.has(variant) && container.nextSibling !== null;
       events.show(variant, slot, container, covered);
       return;
@@ -113,6 +125,11 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       update(variant);
     },
     unregister(variant, slot) {
+      // While the slot is still in the document: leaving it ends the component's animations.
+      const container = containers.get(variant);
+      if (ready.has(variant) && container?.parentNode === slot && slot.isConnected) {
+        played.set(variant, readAnimations(container));
+      }
       slots.set(
         variant,
         (slots.get(variant) ?? []).filter((other) => other !== slot),
@@ -121,10 +138,19 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
     },
     markReady(variant) {
       ready.add(variant);
-      clearServerHtml(getContainer(variant));
+      const container = getContainer(variant);
+      // The reader has watched the server's copy animate: the client's carries on from it.
+      const server = container.nextElementSibling;
+      if (server?.localName === PREVIEW_CONTAINER_TAG) {
+        carryAnimations(container, readAnimations(server), (element) =>
+          findCounterpart(element, container, server),
+        );
+      }
+      clearServerHtml(container);
     },
     forget(variant) {
       ready.delete(variant);
+      played.delete(variant);
     },
     dispose() {
       for (const timer of timers.values()) {
