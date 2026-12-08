@@ -147,7 +147,7 @@ export const DemoPetalSlider = createDemo(
 );
 ```
 
-1. **Bind your UI once.** `createDemoFactory({ DemoContent })` turns your own components into the `createDemo` that every demo calls.
+1. **Bind your UI once.** `createDemoFactory({ DemoContent, DemoContentFrame })` turns your own components into the `createDemo` that every demo calls.
 2. **Write one line per demo.** `import.meta.url` is the identity, so names, slugs and file links come from the folder structure.
 3. **Let the loader do the work.** `withFairGardenDocs` registers webpack and Turbopack loaders that highlight, transform and cache each demo by its dependencies, and hot reload it when one of them changes.
 4. **Render from JSON.** At runtime the page only converts precomputed HAST into React elements.

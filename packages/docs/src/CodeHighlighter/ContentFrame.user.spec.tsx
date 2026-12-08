@@ -1,9 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * A demo with a `ContentFrame`. The frame renders the preview once, around the loading
+ * A demo with its `ContentFrame`. The frame renders the preview, around the loading
  * state and the content, so the preview hydrates with the page and stays as it is when
- * the content replaces the loading state.
+ * the content replaces the loading state. It can also offer the demo's variants.
  */
 import * as React from 'react';
 import * as ReactDOMServer from 'react-dom/server';
@@ -87,12 +87,27 @@ function makePreview(label: string) {
   return { Preview, counts };
 }
 
-/** The frame: the preview on top, with the error of a live preview, and the code below. */
+/**
+ * The frame: the variants and the preview on top, with the error of a live preview, and
+ * the code below.
+ */
 function Frame(props: ContentFrameProps<object>) {
-  const { error } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, loading, error, focusRef } = useContentFrame();
   return (
     <section data-testid="frame">
+      {variants.map((variant) => (
+        <button
+          key={variant}
+          type="button"
+          disabled={loading}
+          aria-pressed={variant === selectedVariant}
+          onClick={() => selectVariant(variant)}
+        >
+          Show {variant}
+        </button>
+      ))}
       <div data-testid="preview">
+        <button type="button" ref={focusRef} tabIndex={-1} data-testid="focus-target" />
         {error ? <p role="alert">{error}</p> : null}
         {props.component}
       </div>
@@ -101,23 +116,23 @@ function Frame(props: ContentFrameProps<object>) {
   );
 }
 
-/** A loading state that would render the preview, were it given one. */
 function Loading(props: ContentLoadingProps<object>) {
   useCodeFallback(props);
-  return <div data-testid="loading">{props.component}</div>;
+  return <div data-testid="loading" />;
 }
 
-/** A content that would render the preview, were it given one, and switches variants. */
+/** A content that names the variant whose code it shows, and can switch variants too. */
 function Content(props: ContentProps<object>) {
   const demo = useDemo(props, { variantSwapDelay: 0 });
   return (
     <div data-testid="content">
-      {demo.component}
-      {demo.variants.map((variant) => (
-        <button key={variant} type="button" onClick={() => demo.selectVariant(variant)}>
-          Show {variant}
-        </button>
-      ))}
+      <span data-testid="code-variant">{demo.selectedVariant}</span>
+      <button type="button" onClick={() => demo.selectVariant('Herbs')}>
+        Back to Herbs
+      </button>
+      <button type="button" onClick={demo.resetFocus}>
+        Reset focus
+      </button>
     </div>
   );
 }
@@ -141,7 +156,7 @@ describe('CodeHighlighter with a ContentFrame', () => {
   it('renders the preview in the frame on the server, and gives none to the loading state', () => {
     const { Preview } = makePreview('herbs');
     expect(ReactDOMServer.renderToString(createDemo(Preview))).toMatchInlineSnapshot(
-      `"<section data-testid="frame"><div data-testid="preview"><button type="button" data-testid="herbs">herbs<!-- --> <!-- -->0</button></div><div data-testid="loading"></div></section>"`,
+      `"<section data-testid="frame"><button type="button" disabled="" aria-pressed="true">Show <!-- -->Herbs</button><button type="button" disabled="" aria-pressed="false">Show <!-- -->Shrubs</button><div data-testid="preview"><button type="button" tabindex="-1" data-testid="focus-target"></button><button type="button" data-testid="herbs">herbs<!-- --> <!-- -->0</button></div><div data-testid="loading"></div></section>"`,
     );
   });
 
@@ -181,31 +196,67 @@ describe('CodeHighlighter with a ContentFrame', () => {
     const { Preview, counts } = makePreview('herbs');
     render(createDemo(Preview));
 
-    // The loading state shows first: the preview is in the frame, not in the loading state.
+    // The loading state shows first, with the preview above it in the frame.
     const preview = screen.getByTestId('herbs');
+    expect(screen.getByTestId('loading')).toBeTruthy();
     expect(screen.getByTestId('preview').contains(preview)).toBe(true);
-    expect(screen.getByTestId('loading').contains(preview)).toBe(false);
     act(() => preview.click());
 
-    const content = await screen.findByTestId('content');
+    await screen.findByTestId('content');
     expect(screen.getAllByTestId('herbs')).toEqual([preview]);
-    expect(content.contains(preview)).toBe(false);
     expect(preview.textContent).toBe('herbs 1');
     expect(counts).toEqual({ mounts: 1, unmounts: 0 });
   });
 
-  it('shows the preview of the variant the user switches to', async () => {
+  it('offers the variants in the frame, once the content has loaded', async () => {
+    const herbs = makePreview('herbs');
+    const shrubs = makePreview('shrubs');
+    render(createDemo(herbs.Preview, shrubs.Preview));
+
+    // The variants are there with the loading state, but none can be shown yet.
+    const showShrubs = screen.getByRole<HTMLButtonElement>('button', { name: 'Show Shrubs' });
+    expect(showShrubs.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Show Herbs' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+
+    await screen.findByTestId('content');
+    expect(showShrubs.disabled).toBe(false);
+    act(() => showShrubs.click());
+
+    // The preview and the code change together.
+    const preview = await screen.findByTestId('shrubs');
+    expect(screen.getByTestId('preview').contains(preview)).toBe(true);
+    expect(screen.queryByTestId('herbs')).toBeNull();
+    expect(screen.getByTestId('code-variant').textContent).toBe('Shrubs');
+    expect(showShrubs.getAttribute('aria-pressed')).toBe('true');
+    expect(herbs.counts).toEqual({ mounts: 1, unmounts: 1 });
+    expect(shrubs.counts).toEqual({ mounts: 1, unmounts: 0 });
+  });
+
+  it('shows the preview of a variant the content switches to', async () => {
     const herbs = makePreview('herbs');
     const shrubs = makePreview('shrubs');
     render(createDemo(herbs.Preview, shrubs.Preview));
     await screen.findByTestId('content');
-
     act(() => screen.getByRole('button', { name: 'Show Shrubs' }).click());
-    const preview = await screen.findByTestId('shrubs');
-    expect(screen.getByTestId('preview').contains(preview)).toBe(true);
-    expect(screen.queryByTestId('herbs')).toBeNull();
-    expect(herbs.counts).toEqual({ mounts: 1, unmounts: 1 });
-    expect(shrubs.counts).toEqual({ mounts: 1, unmounts: 0 });
+    await screen.findByTestId('shrubs');
+
+    act(() => screen.getByRole('button', { name: 'Back to Herbs' }).click());
+    expect(await screen.findByTestId('herbs')).toBeTruthy();
+    expect(screen.queryByTestId('shrubs')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show Herbs' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('sends the focus back to the frame when the content resets it', async () => {
+    const { Preview } = makePreview('herbs');
+    render(createDemo(Preview));
+    await screen.findByTestId('content');
+
+    act(() => screen.getByRole('button', { name: 'Reset focus' }).click());
+    expect(document.activeElement).toBe(screen.getByTestId('focus-target'));
   });
 
   it('gives the frame the error of the live preview it shows', async () => {

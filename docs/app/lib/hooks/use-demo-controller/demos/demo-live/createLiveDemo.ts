@@ -6,6 +6,7 @@ import {
 } from '@fairgarden/docs/abstractCreateDemo';
 
 import { DemoLiveContent as DemoContent } from './DemoLiveContent';
+import { DemoLiveFrame as DemoContentFrame } from './DemoLiveFrame';
 
 const projectDir = process.env.SOURCE_CODE_ROOT_DIR;
 const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
@@ -18,6 +19,7 @@ const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
  */
 export const createLiveDemo = createDemoFactory({
   DemoContent,
+  DemoContentFrame,
   controlled: true,
   projectDir,
   projectUrl,
@@ -32,6 +34,7 @@ export const createLiveDemo = createDemoFactory({
  */
 export const createLiveDemoWithVariants = createDemoWithVariantsFactory({
   DemoContent,
+  DemoContentFrame,
   controlled: true,
   projectDir,
   projectUrl,

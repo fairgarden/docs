@@ -48,80 +48,75 @@ export function DemoContentLoading(props: ContentLoadingProps<object>) {
   const { language } = props;
 
   return (
-    <div>
+    <React.Fragment>
       {(props.fileNames || []).map((name) => {
         const slug = generateFileSlug(mainSlug, name, mainVariant);
         return <span key={slug} id={slug} className={styles.fileRefs} />;
       })}
-      <div className={styles.container}>
-        <div className={styles.demoSection}>
-          <div className={`${styles.demoSurface} demo-component`}>{props.component}</div>
-        </div>
-        <div className={styles.codeSection}>
-          <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
-            {showTabs && (
-              <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
-            )}
-            {!showTabs && firstFileName && (
-              <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
-            )}
-          </CodeBlockHeader>
-          <section className={loadingStyles.files}>
-            <figure>
-              <dl>
-                {source && (
-                  <React.Fragment>
+      <div className={styles.codeSection}>
+        <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
+          {showTabs && (
+            <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
+          )}
+          {!showTabs && firstFileName && (
+            <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
+          )}
+        </CodeBlockHeader>
+        <section className={loadingStyles.files}>
+          <figure>
+            <dl>
+              {source && (
+                <React.Fragment>
+                  <dt>
+                    <code>{firstFileName}</code>
+                  </dt>
+                  <dd>
+                    <CodeSource>
+                      <pre className={styles.codeBlock}>
+                        <code
+                          className={language ? `language-${language}` : undefined}
+                          data-filename={firstFileName}
+                          data-collapsible={collapsible ? '' : undefined}
+                          data-total-lines={totalLines}
+                          data-focused-lines={focusedLines}
+                        >
+                          {hastToJsx(source)}
+                        </code>
+                      </pre>
+                    </CodeSource>
+                  </dd>
+                </React.Fragment>
+              )}
+              {Object.entries(extraSource || {}).map(([fileName, file]) => {
+                const fileLanguage = languageForFile(fileName);
+                return (
+                  <React.Fragment key={fileName}>
                     <dt>
-                      <code>{firstFileName}</code>
+                      <code>{fileName}</code>
                     </dt>
                     <dd>
                       <CodeSource>
                         <pre className={styles.codeBlock}>
                           <code
-                            className={language ? `language-${language}` : undefined}
-                            data-filename={firstFileName}
-                            data-collapsible={collapsible ? '' : undefined}
-                            data-total-lines={totalLines}
-                            data-focused-lines={focusedLines}
+                            className={fileLanguage ? `language-${fileLanguage}` : undefined}
+                            data-filename={fileName}
+                            data-collapsible={file.collapsible ? '' : undefined}
+                            data-total-lines={file.totalLines}
+                            data-focused-lines={file.focusedLines}
                           >
-                            {hastToJsx(source)}
+                            {hastToJsx(file.source)}
                           </code>
                         </pre>
                       </CodeSource>
                     </dd>
                   </React.Fragment>
-                )}
-                {Object.entries(extraSource || {}).map(([fileName, file]) => {
-                  const fileLanguage = languageForFile(fileName);
-                  return (
-                    <React.Fragment key={fileName}>
-                      <dt>
-                        <code>{fileName}</code>
-                      </dt>
-                      <dd>
-                        <CodeSource>
-                          <pre className={styles.codeBlock}>
-                            <code
-                              className={fileLanguage ? `language-${fileLanguage}` : undefined}
-                              data-filename={fileName}
-                              data-collapsible={file.collapsible ? '' : undefined}
-                              data-total-lines={file.totalLines}
-                              data-focused-lines={file.focusedLines}
-                            >
-                              {hastToJsx(file.source)}
-                            </code>
-                          </pre>
-                        </CodeSource>
-                      </dd>
-                    </React.Fragment>
-                  );
-                })}
-              </dl>
-            </figure>
-          </section>
-        </div>
+                );
+              })}
+            </dl>
+          </figure>
+        </section>
       </div>
-    </div>
+    </React.Fragment>
   );
   // @focus-end
 }

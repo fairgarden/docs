@@ -16,7 +16,6 @@ import { maybeCodeInitialData } from '../pipeline/loadIsomorphicCodeVariant/mayb
 import { hasAllVariants } from '../pipeline/loadIsomorphicCodeVariant/hasAllCodeVariants';
 import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
 import { ContentFrameContext } from './ContentFrameContext';
-import { bridgeLiveComponents } from './bridgeLiveComponents';
 import { useControlledCode } from '../CodeControllerContext';
 import type { Selection } from '../CodeControllerContext';
 import {
@@ -1157,8 +1156,8 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
 
   const activeCode = controlled?.code || props.code || code;
   const variants = React.useMemo(
-    () => props.variants || Object.keys(props.components || activeCode || {}),
-    [props.variants, props.components, activeCode],
+    () => props.variants || Object.keys(activeCode || {}),
+    [props.variants, activeCode],
   );
 
   // TODO: if using props.variant, then the variant is controlled and we can't use our own state
@@ -1611,16 +1610,12 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     ],
   );
 
-  // The build-time components, with the controller's live previews over them.
-  const bridgedComponents = React.useMemo(
-    () => bridgeLiveComponents(props.components, controlled?.components),
-    [controlled?.components, props.components],
-  );
-
-  // With a `ContentFrame` around the highlighter, the frame renders the component: the
-  // content gets none, and tells the frame which variant it shows (see `useDemo`).
+  // A `ContentFrame` around this highlighter renders the preview: the content tells it
+  // the variants it has and the one it shows (see `useCode`). The frame in context may
+  // be an outer highlighter's, so only a framed one reports to it.
   const contentFrame = React.useContext(ContentFrameContext);
-  const setPreviewVariant = props.framed ? contentFrame?.setVariant : undefined;
+  const reportToFrame = props.framed ? contentFrame?.report : undefined;
+  const frameFocusRef = props.framed ? contentFrame?.focusRef : undefined;
 
   const context: CodeHighlighterContextType = React.useMemo(
     () => ({
@@ -1628,8 +1623,8 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
       setCode: controlled?.setCode,
       selection: controlled?.selection || selection,
       setSelection: controlled?.setSelection || setSelection,
-      components: props.framed ? undefined : bridgedComponents,
-      setPreviewVariant,
+      reportToFrame,
+      frameFocusRef,
       errors: controlled?.errors,
       // Only suppress when an external CodeController owns the code; static
       // `props.code` still needs the locally-computed list.
@@ -1652,9 +1647,8 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
       selection,
       controlled?.selection,
       controlled?.setSelection,
-      bridgedComponents,
-      props.framed,
-      setPreviewVariant,
+      reportToFrame,
+      frameFocusRef,
       controlled?.errors,
       controlled?.code,
       availableTransforms,
@@ -1672,7 +1666,7 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     ],
   );
 
-  if (!props.variants && !props.components && !activeCode) {
+  if (!props.variants && !activeCode) {
     throw new Errors.ErrorCodeHighlighterClientMissingData();
   }
 

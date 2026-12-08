@@ -40,49 +40,44 @@ export function DemoContentLoading(props: ContentLoadingProps<object>) {
   const { language } = props;
 
   return (
-    <div>
+    <React.Fragment>
       {(props.fileNames || []).map((name) => {
         const slug = generateFileSlug(mainSlug, name, mainVariant);
         return <span key={slug} id={slug} className={styles.fileRefs} />;
       })}
-      <div className={styles.container}>
-        <div className={styles.demoSection}>
-          <div className={`${styles.demoSurface} demo-component`}>{props.component}</div>
-        </div>
-        <div className={styles.codeSection}>
-          <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
-            {showTabs && (
-              <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
-            )}
-            {!showTabs && firstFileName && (
-              <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
-            )}
-          </CodeBlockHeader>
-          <section className={loadingStyles.files}>
-            <figure>
-              <dl>
-                {source && (
-                  <React.Fragment>
-                    <dt>
-                      <code>{firstFileName}</code>
-                    </dt>
-                    <dd>
-                      <CodeSource>
-                        <pre className={styles.codeBlock}>
-                          <code className={language ? `language-${language}` : undefined}>
-                            {hastToJsx(source)}
-                          </code>
-                        </pre>
-                      </CodeSource>
-                    </dd>
-                  </React.Fragment>
-                )}
-              </dl>
-            </figure>
-          </section>
-        </div>
+      <div className={styles.codeSection}>
+        <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
+          {showTabs && (
+            <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
+          )}
+          {!showTabs && firstFileName && (
+            <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
+          )}
+        </CodeBlockHeader>
+        <section className={loadingStyles.files}>
+          <figure>
+            <dl>
+              {source && (
+                <React.Fragment>
+                  <dt>
+                    <code>{firstFileName}</code>
+                  </dt>
+                  <dd>
+                    <CodeSource>
+                      <pre className={styles.codeBlock}>
+                        <code className={language ? `language-${language}` : undefined}>
+                          {hastToJsx(source)}
+                        </code>
+                      </pre>
+                    </CodeSource>
+                  </dd>
+                </React.Fragment>
+              )}
+            </dl>
+          </figure>
+        </section>
       </div>
-    </div>
+    </React.Fragment>
   );
   // @focus-end
 }

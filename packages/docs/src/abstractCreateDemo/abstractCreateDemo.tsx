@@ -92,10 +92,10 @@ type AbstractCreateDemoOptions<T extends {}> = {
   DemoContent: React.ComponentType<ContentProps<T>>;
   DemoContentLoading?: React.ComponentType<ContentLoadingProps<T>>;
   /**
-   * Renders each demo's preview once, around `DemoContentLoading` and `DemoContent`,
-   * which then get no `component` (see `ContentFrame` on `CodeHighlighter`).
+   * Renders each demo's preview, around `DemoContentLoading` and `DemoContent`, which
+   * render the code (see `ContentFrame` on `CodeHighlighter`).
    */
-  DemoContentFrame?: React.ComponentType<ContentFrameProps<T>>;
+  DemoContentFrame: React.ComponentType<ContentFrameProps<T>>;
   DemoTitle?: React.ComponentType<{ slug?: string; children?: string }>;
   controlled?: boolean;
   demoGlobalData?: DemoGlobalData[];

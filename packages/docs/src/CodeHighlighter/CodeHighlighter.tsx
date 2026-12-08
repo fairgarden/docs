@@ -37,6 +37,9 @@ export function CodeHighlighter<T extends {}>(
   // The frame is rendered here, not threaded through the chunk as the others are.
   const { ContentFrame, ...props } = allProps;
   const framed = Boolean(ContentFrame);
+  if (!ContentFrame && props.components && Object.keys(props.components).length > 0) {
+    throw new Errors.ErrorCodeHighlighterServerMissingContentFrame();
+  }
 
   // Validate mutually exclusive props
   if (props.children && (props.code || props.precompute)) {
@@ -142,7 +145,11 @@ export function CodeHighlighter<T extends {}>(
       // The content generic can't be checked through the spread, as for the content's own props.
     } as ContentFrameProps<T>;
     return (
-      <ContentFrameProvider components={props.components} initialVariant={initialKey}>
+      <ContentFrameProvider
+        components={props.components}
+        variants={variants}
+        initialVariant={initialKey}
+      >
         <ContentFrame {...frameProps} />
       </ContentFrameProvider>
     );
@@ -201,7 +208,6 @@ export function CodeHighlighter<T extends {}>(
     initialSource: initialData.initialSource,
     initialExtraFiles: initialData.initialExtraFiles,
     ContentLoading,
-    framed,
     // Compressing the residual fallbacks only shrinks the server→client payload. This
     // entry is isomorphic, so when it runs on the client (e.g. a Pages-Router app that
     // renders everything client-side) there is no wire — skip the compress and keep the

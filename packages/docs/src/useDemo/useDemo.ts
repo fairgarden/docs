@@ -98,26 +98,6 @@ export function useDemo<T extends {} = {}>(contentProps: ContentProps<T>, opts?:
     [contentProps.slug, contentProps.name],
   );
 
-  // Get the effective components object - context overrides contentProps
-  const effectiveComponents = React.useMemo(() => {
-    return context?.components || contentProps.components || {};
-  }, [context?.components, contentProps.components]);
-
-  // A `ContentFrame` renders the component in place of the content: tell it which
-  // variant is on show, before the paint, so the preview and the code change together.
-  const setPreviewVariant = context?.setPreviewVariant;
-  React.useLayoutEffect(() => {
-    setPreviewVariant?.(code.selectedVariant);
-  }, [setPreviewVariant, code.selectedVariant]);
-
-  // Get the component for the current variant
-  const component = React.useMemo(() => {
-    if (setPreviewVariant) {
-      return null;
-    }
-    return effectiveComponents[code.selectedVariant] || null;
-  }, [setPreviewVariant, effectiveComponents, code.selectedVariant]);
-
   // Surface the selected variant's runtime error, reported by its preview
   // component (e.g. `DemoRunner`) and bridged through `CodeHighlighterContext`.
   const error = context?.errors?.[code.selectedVariant] ?? null;
@@ -125,10 +105,12 @@ export function useDemo<T extends {} = {}>(contentProps: ContentProps<T>, opts?:
   // Demo-specific ref and focus management. Typed as `HTMLButtonElement` since
   // the typical pattern is an invisible focus-target button rendered inside the
   // demo. `resetFocus` simply calls `.focus()` on it.
-  const focusRef = React.useRef<HTMLButtonElement | null>(null);
+  // With a `ContentFrame` the demo is the frame's, and so is the focus target.
+  const ownFocusRef = React.useRef<HTMLButtonElement | null>(null);
+  const focusRef = context?.frameFocusRef ?? ownFocusRef;
   const resetFocus = React.useCallback(() => {
     focusRef.current?.focus();
-  }, []);
+  }, [focusRef]);
 
   // Get the effective code - context overrides contentProps if available
   const effectiveCode = React.useMemo(() => {
@@ -238,7 +220,6 @@ export function useDemo<T extends {} = {}>(contentProps: ContentProps<T>, opts?:
   return {
     ...code,
     // Demo-specific additions
-    component,
     error,
     focusRef,
     resetFocus,

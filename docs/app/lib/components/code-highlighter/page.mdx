@@ -211,14 +211,8 @@ doesn't call it will throw. See the demo above for the full pattern.
 
 ### A Frame for the Preview
 
-`ContentLoading` and `Content` are different components, so when the content replaces
-the loading state, React unmounts what the loading state rendered, the preview with it.
-The demo mounts again and loses its state, along with what its elements held: an
-animation plays twice, a map starts its workers over. A lazily loaded `Content` does it
-once more.
-
-A `ContentFrame` keeps the preview out of that swap. It renders the preview once, as
-`component`, and gets the loading state and then the content as `children`:
+A demo's preview is rendered by its `ContentFrame`, and by nothing else. The frame gets
+the preview as `component`, and the loading state and then the content as `children`:
 
 ```tsx
 'use client';
@@ -226,11 +220,21 @@ import type { ContentFrameProps } from '@fairgarden/docs/CodeHighlighter/types';
 import { useContentFrame } from '@fairgarden/docs/CodeHighlighter';
 
 export function DemoContentFrame(props: ContentFrameProps<object>) {
-  // The runtime error of a live preview, when a controller reports one.
-  const { error } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
 
   return (
     <div className="demo">
+      {variants.length > 1 ? (
+        <select
+          value={selectedVariant}
+          onChange={(event) => selectVariant(event.target.value)}
+          disabled={loading}
+        >
+          {variants.map((variant) => (
+            <option key={variant}>{variant}</option>
+          ))}
+        </select>
+      ) : null}
       <div className="preview">
         {error ? <p role="alert">{error}</p> : null}
         {props.component}
@@ -242,20 +246,31 @@ export function DemoContentFrame(props: ContentFrameProps<object>) {
 ```
 
 Pass it as `ContentFrame` to `CodeHighlighter`, or as `DemoContentFrame` to the demo
-factory, next to `DemoContentLoading` and `DemoContent`. With a frame:
+factory, next to `DemoContentLoading` and `DemoContent`. It is required wherever there
+are `components`: `CodeHighlighter` throws without one, and the factory's types ask for
+it.
 
-- The preview is in the server's HTML inside the frame and hydrates with the page. It
-  keeps its state, and its elements, when the content replaces the loading state, or
-  when the code streams in.
-- `ContentLoading` gets no `component` or `components`, and `useDemo` returns no
-  `component` in the `Content`: both render only the code.
-- The frame shows the variant the content selects, which `useDemo` reports, and the
-  live preview a controller has for it. A `Content` that selects variants without
-  `useDemo` leaves the frame on the initial variant.
-- The frame also gets the demo's `name`, `slug` and `url`, and your `contentProps`.
+The preview has a component of its own because `ContentLoading` and `Content` are
+different components. When the content replaces the loading state, React unmounts what
+the loading state rendered. A preview rendered by the two would mount again and lose its
+state, along with what its elements held: an animation would play twice, a map would
+start its workers over. So neither gets the preview: `ContentLoadingProps` and
+`ContentProps` have no `component`, and both render only the code. In the frame, the
+preview is in the server's HTML, hydrates with the page, and stays as it is through the
+swap, also when the code streams in.
 
-Without a frame nothing changes: `ContentLoading` and `Content` each render the
-`component` they are given.
+`useContentFrame` gives the frame what belongs beside the preview:
+
+- `variants`, `selectedVariant` and `selectVariant` are the content's, from `useCode`,
+  so a variant picker can sit with the preview. `selectVariant` does nothing while
+  `loading` is true, which it is until the content has loaded: disable the control
+  meanwhile. Destructure the result, as above, so the React Compiler lint rules don't
+  take every property for the ref it also holds.
+- `error` is the runtime error of a live preview, which the content has as
+  `useDemo().error`.
+- `focusRef` goes on an element beside the preview, for `useDemo().resetFocus`.
+
+The frame also gets the demo's `name`, `slug` and `url`, and your `contentProps`.
 
 ---
 

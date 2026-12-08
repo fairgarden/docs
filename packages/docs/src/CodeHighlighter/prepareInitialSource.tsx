@@ -30,8 +30,6 @@ export interface PrepareInitialSourceOptions<T extends {}> extends CodeHighlight
   initialSource: VariantSource;
   initialExtraFiles?: VariantExtraFiles;
   ContentLoading: React.ComponentType<ContentLoadingProps<T>>;
-  /** A `ContentFrame` renders the component, so the loading fallback gets none. */
-  framed?: boolean;
   /**
    * Whether to DEFLATE-compress the consolidated residual fallbacks. This only
    * shrinks the server→client serialized payload, so it pays off only when the
@@ -338,12 +336,6 @@ export function prepareInitialSource<T extends {}>(
     codeForClient = scatterResidualFallbacks(codeForClient, allFallbackHasts);
   }
 
-  // Get the component for the selected variant, unless a `ContentFrame` renders it
-  const component = props.framed ? undefined : props.components?.[initialVariant];
-
-  // Only include components (plural) if we're also including extraVariants
-  const components = fallbackProps.extraVariants && !props.framed ? props.components : undefined;
-
   const contentProps = {
     ...props.contentProps,
     ...fallbackProps,
@@ -352,8 +344,6 @@ export function prepareInitialSource<T extends {}>(
     url,
     initialFilename,
     initialVariant,
-    component,
-    components,
     // Signals the ContentLoading that `source` is only the collapsed window,
     // so it can disable any expand control until the full content swaps in.
     // Off when the block starts expanded (the loading UI gets the full content).

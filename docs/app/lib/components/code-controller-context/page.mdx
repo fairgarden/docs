@@ -146,33 +146,41 @@ Editing is handled automatically by the `Pre` component — just render `demo.se
 ```tsx
 'use client';
 
+import { useContentFrame } from '@fairgarden/docs/CodeHighlighter';
 import { useDemo } from '@fairgarden/docs/useDemo';
+
+// The frame renders the live component preview, and offers the variants beside it
+function DemoContentFrame(props) {
+  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
+
+  return (
+    <div>
+      <select
+        value={selectedVariant}
+        onChange={(event) => selectVariant(event.target.value)}
+        disabled={loading}
+      >
+        {variants.map((variant) => (
+          <option key={variant} value={variant}>
+            {variant}
+          </option>
+        ))}
+      </select>
+
+      {/* Live component preview, and what it last threw */}
+      {error ? <p role="alert">{error}</p> : null}
+      <div>{props.component}</div>
+
+      {props.children}
+    </div>
+  );
+}
 
 function DemoContent(props) {
   const demo = useDemo(props);
 
-  return (
-    <div>
-      {/* Live component preview */}
-      <div>{demo.component}</div>
-
-      {/* Editable source code — editing is handled automatically */}
-      <div>
-        <select
-          value={demo.selectedVariant}
-          onChange={(event) => demo.selectVariant(event.target.value)}
-        >
-          {demo.variants.map((variant) => (
-            <option key={variant} value={variant}>
-              {variant}
-            </option>
-          ))}
-        </select>
-
-        {demo.selectedFile}
-      </div>
-    </div>
-  );
+  // Editable source code — editing is handled automatically
+  return <div>{demo.selectedFile}</div>;
 }
 ```
 

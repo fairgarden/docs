@@ -42,6 +42,7 @@ import {
 } from '@fairgarden/docs/abstractCreateDemo';
 
 import { DemoContent } from './DemoContent';
+import { DemoContentFrame } from './DemoContentFrame';
 import { DemoDataTheme } from '../demo-data/theme';
 
 const demoGlobalData = [DemoDataTheme];
@@ -54,6 +55,7 @@ const demoGlobalData = [DemoDataTheme];
  */
 export const createDemo = createDemoFactory({
   DemoContent,
+  DemoContentFrame,
   demoGlobalData,
 });
 
@@ -66,9 +68,12 @@ export const createDemo = createDemoFactory({
  */
 export const createDemoWithVariants = createDemoWithVariantsFactory({
   DemoContent,
+  DemoContentFrame,
   demoGlobalData,
 });
 ```
+
+`DemoContent` renders a demo's code and `DemoContentFrame` renders its preview, around the code. Both are required: see [A Frame for the Preview](../../components/code-highlighter/page.mdx#a-frame-for-the-preview) for why the preview has a component of its own.
 
 ## Global Dependencies
 
@@ -101,12 +106,14 @@ import 'server-only'; // this should be omitted if using the <CodeProvider> or t
 
 import { createDemoFactory } from '@fairgarden/docs/abstractCreateDemo';
 import { Demo as DemoContent } from '../components/Demo/Demo';
+import { DemoFrame as DemoContentFrame } from '../components/Demo/DemoFrame';
 import { DemoDataTheme } from '../demo-data/theme';
 
 const demoGlobalData = [DemoDataTheme];
 
 export const createDemo = createDemoFactory({
   DemoContent,
+  DemoContentFrame,
   demoGlobalData, // Available in all demos
 });
 ```

@@ -255,7 +255,7 @@ describe('useCodeUtils', () => {
       }
 
       // Extract only the user-defined properties (T) from contentProps
-      const { name, slug, code, components, url: contentUrl, ...userDefinedProps } = contentProps;
+      const { name, slug, code, url: contentUrl, ...userDefinedProps } = contentProps;
 
       return {
         ...userDefinedProps,
@@ -269,7 +269,6 @@ describe('useCodeUtils', () => {
         name: 'Custom Name',
         slug: 'custom-slug',
         code: { Default: { source: 'test' } },
-        components: { Test: null },
       };
 
       const result = generateUserProps(contentProps);
@@ -279,13 +278,11 @@ describe('useCodeUtils', () => {
         slug: 'custom-slug',
       });
       expect(result).not.toHaveProperty('code');
-      expect(result).not.toHaveProperty('components');
     });
 
     it('should generate name and slug from URL when missing', () => {
       const contentProps: ContentProps<{}> = {
         code: { Default: { source: 'test' } },
-        components: { Test: null },
         url: 'file:///app/components/demos/advanced-keyboard/index.ts',
       };
 
@@ -296,7 +293,6 @@ describe('useCodeUtils', () => {
         slug: 'advanced-keyboard',
       });
       expect(result).not.toHaveProperty('code');
-      expect(result).not.toHaveProperty('components');
     });
 
     it('should only generate missing name or slug from URL', () => {
@@ -304,7 +300,6 @@ describe('useCodeUtils', () => {
         name: 'Custom Name', // provided
         // slug is missing
         code: { Default: { source: 'test' } },
-        components: { Test: null },
         url: 'file:///app/components/demos/simple-button/index.ts',
       };
 
@@ -321,7 +316,6 @@ describe('useCodeUtils', () => {
         customProp: 'test value',
         anotherProp: 42,
         code: { Default: { source: 'test' } },
-        components: { Test: null },
         url: 'file:///app/components/demos/data-table/index.ts',
       };
 
@@ -338,7 +332,6 @@ describe('useCodeUtils', () => {
     it('should handle invalid URLs gracefully', () => {
       const contentProps: ContentProps<{}> = {
         code: { Default: { source: 'test' } },
-        components: { Test: null },
         url: '', // empty URL
       };
 
@@ -354,7 +347,6 @@ describe('useCodeUtils', () => {
     it('should handle simple strings as URLs', () => {
       const contentProps: ContentProps<{}> = {
         code: { Default: { source: 'test' } },
-        components: { Test: null },
         url: 'custom-component',
       };
 
@@ -372,7 +364,6 @@ describe('useCodeUtils', () => {
       // In real usage, context.url would be provided by CodeHighlighterContext
       const contentProps: ContentProps<{}> = {
         code: { Default: { source: 'test' } },
-        components: { Test: null },
         url: 'file:///app/components/content-demo/index.ts', // contentProps URL
       };
 

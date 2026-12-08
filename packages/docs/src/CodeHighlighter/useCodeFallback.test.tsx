@@ -18,7 +18,6 @@ function getCodeElement(props: ContentLoadingProps<object>) {
 describe('useCodeFallback', () => {
   it('uses explicit collapsible metadata instead of deriving it from line counts', () => {
     const code = getCodeElement({
-      component: null,
       fileNames: ['a.ts'],
       source,
       totalLines: 40,
@@ -31,7 +30,6 @@ describe('useCodeFallback', () => {
 
   it('forces collapsible metadata for render-time collapseToEmpty', () => {
     const code = getCodeElement({
-      component: null,
       fileNames: ['a.ts'],
       source,
       totalLines: 40,
@@ -46,7 +44,6 @@ describe('useCodeFallback', () => {
 
   it('leaves non-collapse-to-empty fallback metadata unchanged', () => {
     const code = getCodeElement({
-      component: null,
       fileNames: ['a.ts'],
       source,
       totalLines: 40,
