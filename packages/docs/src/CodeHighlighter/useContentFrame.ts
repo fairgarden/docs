@@ -1,23 +1,28 @@
 'use client';
 
 import * as React from 'react';
-import { ContentFrameContext } from './ContentFrameContext';
+import { ContentFrameChannelContext, ContentFrameContext } from './ContentFrameContext';
 
 export interface UseContentFrameResult {
   /** The demo's variants. */
   variants: string[];
-  /** The variant on show: the preview the frame gets, and the code below it. */
+  /**
+   * The selected variant. The preview shows it at once; the code below shows it once
+   * its swap is over, which takes the content's `variantSwapDelay`.
+   */
   selectedVariant: string;
   /**
-   * Shows another variant, as `useCode().selectVariant` does in the content. It does
-   * nothing while `loading`.
+   * Selects another variant, as `useCode().selectVariant` does in the content. It is
+   * `undefined` while nothing can: until the content has loaded, and under a content
+   * that uses neither `useCode` nor `useDemo`. Disable a variant control meanwhile.
    */
-  selectVariant: (variant: string | null) => void;
+  selectVariant: ((variant: string | null) => void) | undefined;
   /**
-   * Whether the content has yet to load. Until it has, no other variant can be shown:
-   * disable a variant control meanwhile.
+   * Whether the selected variant has a preview. The frame's `component` renders nothing
+   * when it has none, but is an element all the same: test this to leave out what the
+   * frame puts around the preview.
    */
-  loading: boolean;
+  hasComponent: boolean;
   /** The runtime error of the live preview on show, or `null` when it rendered cleanly. */
   error: string | null;
   /**
@@ -34,11 +39,19 @@ export interface UseContentFrameResult {
  */
 export function useContentFrame(): UseContentFrameResult {
   const frame = React.useContext(ContentFrameContext);
-  if (frame === undefined) {
+  const channel = React.useContext(ContentFrameChannelContext);
+  if (frame === undefined || channel === undefined) {
     throw new Error(
       'ContentFrameContext is missing. `useContentFrame` must be used within a `ContentFrame` component.',
     );
   }
-  const { variants, selectedVariant, selectVariant, loading, error, focusRef } = frame;
-  return { variants, selectedVariant, selectVariant, loading, error, focusRef };
+  const { variants, selectedVariant, selectVariant, component, error } = frame;
+  return {
+    variants,
+    selectedVariant,
+    selectVariant,
+    hasComponent: component != null,
+    error,
+    focusRef: channel.focusRef,
+  };
 }

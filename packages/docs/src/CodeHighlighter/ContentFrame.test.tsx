@@ -10,7 +10,6 @@ import { CodeHighlighterChunk } from './CodeHighlighterChunk';
 import type { CodeHighlighterChunkUserProps } from './CodeHighlighterChunk';
 import { ContentFramePreview, ContentFrameProvider } from './ContentFrameProvider';
 import type { ContentFrameProviderProps } from './ContentFrameProvider';
-import { createClientProps } from './createClientProps';
 import type { Code, ContentFrameProps, ContentLoadingProps, ContentProps } from './types';
 
 function Content(_props: ContentProps<{ tone?: string }>) {
@@ -104,35 +103,14 @@ describe('CodeHighlighter with a ContentFrame', () => {
     expect(chunk.type).toBe(CodeHighlighterChunk);
     expect(chunk.props.userProps.framed).toBe(false);
 
+    // A frame around code alone has no preview to place.
     const provider = toElement<ContentFrameProviderProps>(
       CodeHighlighter({ code, Content, ContentFrame }),
     );
     expect(provider.type).toBe(ContentFrameProvider);
     expect(provider.props.components).toBeUndefined();
-  });
-});
-
-describe('createClientProps', () => {
-  it('gives the client the names of the components, and the content the code alone', () => {
-    const clientProps = createClientProps({
-      Content,
-      code,
-      components: { Herbs: herbs, Shrubs: herbs },
-      framed: true,
-    });
-    expect(clientProps.framed).toBe(true);
-    expect(clientProps.variants).toEqual(['Herbs', 'Shrubs']);
-    expect('components' in clientProps).toBe(false);
-    expect('components' in toElement<ContentProps<object>>(clientProps.children).props).toBe(false);
-  });
-
-  it('keeps the variants it is given over the names of the components', () => {
-    const clientProps = createClientProps({
-      Content,
-      code,
-      components: { Herbs: herbs, Shrubs: herbs },
-      variants: ['Shrubs'],
-    });
-    expect(clientProps.variants).toEqual(['Shrubs']);
+    expect(
+      toElement<ContentFrameProps<object>>(provider.props.children).props.component,
+    ).toBeNull();
   });
 });

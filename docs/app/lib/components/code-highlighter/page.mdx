@@ -220,25 +220,27 @@ import type { ContentFrameProps } from '@fairgarden/docs/CodeHighlighter/types';
 import { useContentFrame } from '@fairgarden/docs/CodeHighlighter';
 
 export function DemoContentFrame(props: ContentFrameProps<object>) {
-  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, hasComponent, error } = useContentFrame();
 
   return (
     <div className="demo">
       {variants.length > 1 ? (
         <select
           value={selectedVariant}
-          onChange={(event) => selectVariant(event.target.value)}
-          disabled={loading}
+          onChange={(event) => selectVariant?.(event.target.value)}
+          disabled={!selectVariant}
         >
           {variants.map((variant) => (
             <option key={variant}>{variant}</option>
           ))}
         </select>
       ) : null}
-      <div className="preview">
-        {error ? <p role="alert">{error}</p> : null}
-        {props.component}
-      </div>
+      {hasComponent ? (
+        <div className="preview">
+          {error ? <p role="alert">{error}</p> : null}
+          {props.component}
+        </div>
+      ) : null}
       {props.children}
     </div>
   );
@@ -262,13 +264,21 @@ swap, also when the code streams in.
 `useContentFrame` gives the frame what belongs beside the preview:
 
 - `variants`, `selectedVariant` and `selectVariant` are the content's, from `useCode`,
-  so a variant picker can sit with the preview. `selectVariant` does nothing while
-  `loading` is true, which it is until the content has loaded: disable the control
-  meanwhile. Destructure the result, as above, so the React Compiler lint rules don't
-  take every property for the ref it also holds.
+  so a variant picker can sit with the preview. `selectVariant` is `undefined` while
+  nothing can select a variant: until the content has loaded, and under a `Content` that
+  uses neither `useCode` nor `useDemo`. Disable the control meanwhile. The preview shows
+  the selected variant at once, and the code once its swap is over, which takes the
+  content's `variantSwapDelay`.
+- `hasComponent` tells whether the selected variant has a preview. `props.component` is
+  an element either way, one that renders nothing for a variant without a component, so
+  test `hasComponent` to leave out what the frame puts around the preview. For a
+  highlighter with no `components` at all, `props.component` is `null`.
 - `error` is the runtime error of a live preview, which the content has as
   `useDemo().error`.
 - `focusRef` goes on an element beside the preview, for `useDemo().resetFocus`.
+
+Destructure the result, as above, so the React Compiler lint rules don't take every
+property for the ref it also holds.
 
 The frame also gets the demo's `name`, `slug` and `url`, and your `contentProps`.
 
@@ -565,7 +575,7 @@ Use `CodeHighlighter` on the client with [`CodeProvider`](../code-provider/page.
 ## Related
 
 - **[useCode](../../hooks/use-code/page.mdx)**: Build the `Content` component — file navigation, transforms, copy, and source enhancers
-- **[useDemo](../../hooks/use-demo/page.mdx)**: Build demo `Content` components that pair the rendered component with its code
+- **[useDemo](../../hooks/use-demo/page.mdx)**: Build the `Content` of a demo: its code, below the preview its `ContentFrame` renders
 - **[CodeProvider](../code-provider/page.mdx)**: Client-side loading, highlighting, and the lazy-chunk runtime
 - **[CodeControllerContext](../code-controller-context/page.mdx)**: Controlled code state for editable blocks and live demos
 - **[abstractCreateDemo](../../factories/abstract-create-demo/page.mdx)**: Implement the `createDemo` factory for precomputed demos

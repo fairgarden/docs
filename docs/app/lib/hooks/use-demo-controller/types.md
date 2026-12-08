@@ -74,7 +74,7 @@ type UseDemoControllerResult = {
    * Each node is the lazy `DemoRunner`, so the host MUST render it under a `Suspense`
    * boundary; that boundary's fallback should be the build-time render so a freshly
    * mounted preview (e.g. the first edit after `reset()`) shows the original rather
-   * than an empty frame while the chunk resolves. `CodeHighlighterClient` does this.
+   * than an empty frame while the chunk resolves. A demo's `ContentFrame` does this.
    */
   components: Record<string, React.ReactNode> | undefined;
   /** Current error message per variant (or `null` when it renders cleanly). */

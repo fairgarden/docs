@@ -20,8 +20,8 @@ const variantNames: Record<string, string | undefined> = {
 export function DemoFrame(props: ContentFrameProps<object>) {
   // @focus-start
   // The variants and the selection are the content's: the frame offers them beside the
-  // demo, and can't change the variant until the content has loaded.
-  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
+  // demo, and has no `selectVariant` until the content has loaded.
+  const { variants, selectedVariant, selectVariant, error } = useContentFrame();
 
   // Scroll-anchor session for variant swaps. Keeps the variant selector
   // pinned while the side-by-side demo/code panels reflow.
@@ -32,7 +32,7 @@ export function DemoFrame(props: ContentFrameProps<object>) {
       if (anchorEl) {
         anchorScroll(anchorEl, 700);
       }
-      selectVariant(variant);
+      selectVariant?.(variant);
     },
     [selectVariant, anchorScroll],
   );
@@ -49,7 +49,7 @@ export function DemoFrame(props: ContentFrameProps<object>) {
           variants={variantItems}
           selectedVariant={selectedVariant}
           onVariantChange={changeVariant}
-          disabled={loading}
+          disabled={!selectVariant}
         />
         <div className={`${styles.demoSurface} demo-component`}>
           <DemoError error={error} />

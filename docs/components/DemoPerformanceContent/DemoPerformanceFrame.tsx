@@ -19,7 +19,7 @@ const variantNames: Record<string, string | undefined> = {
  * `BenchViewer` in place of the demo's `component`.
  */
 export function DemoPerformanceFrame(props: ContentFrameProps<object>) {
-  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, error } = useContentFrame();
 
   // Scroll-anchor session for variant swaps. Keeps the variant selector
   // pinned while the side-by-side demo/code panels reflow.
@@ -30,7 +30,7 @@ export function DemoPerformanceFrame(props: ContentFrameProps<object>) {
       if (anchorEl) {
         anchorScroll(anchorEl, 700);
       }
-      selectVariant(variant);
+      selectVariant?.(variant);
     },
     [selectVariant, anchorScroll],
   );
@@ -47,7 +47,7 @@ export function DemoPerformanceFrame(props: ContentFrameProps<object>) {
           variants={variantItems}
           selectedVariant={selectedVariant}
           onVariantChange={changeVariant}
-          disabled={loading}
+          disabled={!selectVariant}
         />
         <div className={`${styles.demoSurface} demo-component`}>
           <DemoError error={error} />

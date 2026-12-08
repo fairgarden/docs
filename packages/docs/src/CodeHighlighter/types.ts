@@ -294,7 +294,11 @@ export type ContentProps<T extends {}> = BaseContentProps & T;
  */
 export type ContentFrameProps<T extends {}> = CodeIdentityProps &
   T & {
-    /** The preview of the variant on show: render it where the preview goes. */
+    /**
+     * The preview of the selected variant: render it where the preview goes. It is an
+     * element that renders nothing for a variant with no component (see `hasComponent`
+     * from `useContentFrame`), and `null` for a highlighter with no `components`.
+     */
     component: React.ReactNode;
     /** The loading state, then the content: render them where the code goes. */
     children: React.ReactNode;
@@ -843,6 +847,6 @@ export type CodeHighlighterPreviewProps<T extends {}> =
     }
   | {
       components?: undefined;
-      /** A frame around a block of code alone gets no `component`. */
+      /** A frame around a block of code alone gets `null` as its `component`. */
       ContentFrame?: React.ComponentType<ContentFrameProps<T>>;
     };

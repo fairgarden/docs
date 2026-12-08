@@ -102,12 +102,12 @@ export function useDemo<T extends {} = {}>(contentProps: ContentProps<T>, opts?:
   // component (e.g. `DemoRunner`) and bridged through `CodeHighlighterContext`.
   const error = context?.errors?.[code.selectedVariant] ?? null;
 
-  // Demo-specific ref and focus management. Typed as `HTMLButtonElement` since
-  // the typical pattern is an invisible focus-target button rendered inside the
-  // demo. `resetFocus` simply calls `.focus()` on it.
-  // With a `ContentFrame` the demo is the frame's, and so is the focus target.
-  const ownFocusRef = React.useRef<HTMLButtonElement | null>(null);
-  const focusRef = context?.frameFocusRef ?? ownFocusRef;
+  // Demo-specific focus management. The demo is the frame's, and so is the focus target:
+  // typically an invisible button beside the preview, with `useContentFrame().focusRef`.
+  // `resetFocus` simply calls `.focus()` on it.
+  // Outside a frame there is no target, and `resetFocus` does nothing.
+  const noFocusRef = React.useRef<HTMLButtonElement | null>(null);
+  const focusRef = context?.frameFocusRef ?? noFocusRef;
   const resetFocus = React.useCallback(() => {
     focusRef.current?.focus();
   }, [focusRef]);
@@ -221,7 +221,6 @@ export function useDemo<T extends {} = {}>(contentProps: ContentProps<T>, opts?:
     ...code,
     // Demo-specific additions
     error,
-    focusRef,
     resetFocus,
     openStackBlitz,
     openCodeSandbox,

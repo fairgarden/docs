@@ -663,9 +663,9 @@ export function useCode<T extends {} = {}>(
     copyOpts,
   });
 
-  // A `ContentFrame` renders the preview of the variant on show, and may offer the
-  // variants beside it: tell it, before the paint, so the preview and the code change
-  // together.
+  // A `ContentFrame` renders the preview of the selected variant, and may offer the
+  // variants beside it: tell it before the paint. The preview follows the selection at
+  // once, as the selector does, while the code waits out `variantSwapDelay`.
   const reportToFrame = context?.reportToFrame;
   const { variantKeys, selectedVariantKey, selectVariant } = variantSelection;
   React.useLayoutEffect(() => {

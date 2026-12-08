@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useControlledCode } from '../CodeControllerContext';
-import { ContentFrameContext } from './ContentFrameContext';
+import { ContentFrameChannelContext, ContentFrameContext } from './ContentFrameContext';
 import { bridgeLiveComponents } from './bridgeLiveComponents';
 import { reduceContentFrameState } from './contentFrameState';
 import type { ContentFrameReport, ContentFrameState } from './contentFrameState';
@@ -22,16 +22,15 @@ export interface ContentFrameProviderProps {
 /**
  * Holds the preview for a `ContentFrame`, above the highlighter, so nothing the
  * highlighter swaps (a streamed fallback, the loading state, the content, a lazily
- * loaded content) has the preview in it. The loading state shows the initial variant;
- * the content then reports the variant it shows, and how to select another (see
- * `useCode`).
+ * loaded content) has the preview in it. The variants and the initial variant it is
+ * given stand until the content reports the ones it has, the one it has selected, and
+ * how to select another (see `useCode`).
  */
 export function ContentFrameProvider(props: ContentFrameProviderProps) {
   const { components, variants, initialVariant, children } = props;
   const [state, setState] = React.useState<ContentFrameState>({
-    variants,
-    selectedVariant: initialVariant,
-    loading: true,
+    content: null,
+    selectable: false,
   });
   const selectVariantRef = React.useRef<ContentFrameReport['selectVariant'] | null>(null);
   const focusRef = React.useRef<HTMLButtonElement | null>(null);
@@ -49,14 +48,27 @@ export function ContentFrameProvider(props: ContentFrameProviderProps) {
     () => bridgeLiveComponents(components, controlled.components),
     [components, controlled.components],
   );
-  const component = bridgedComponents?.[state.selectedVariant] ?? null;
-  const error = controlled.errors?.[state.selectedVariant] ?? null;
+  const selectedVariant = state.content?.selectedVariant ?? initialVariant;
+  const shownVariants = state.content?.variants ?? variants;
+  const component = bridgedComponents?.[selectedVariant] ?? null;
+  const error = controlled.errors?.[selectedVariant] ?? null;
 
-  const value = React.useMemo(
-    () => ({ ...state, component, error, selectVariant, focusRef, report }),
-    [state, component, error, selectVariant, report],
+  const frame = React.useMemo(
+    () => ({
+      component,
+      error,
+      variants: shownVariants,
+      selectedVariant,
+      selectVariant: state.selectable ? selectVariant : undefined,
+    }),
+    [component, error, shownVariants, selectedVariant, state.selectable, selectVariant],
   );
-  return <ContentFrameContext.Provider value={value}>{children}</ContentFrameContext.Provider>;
+  const channel = React.useMemo(() => ({ report, focusRef }), [report]);
+  return (
+    <ContentFrameChannelContext.Provider value={channel}>
+      <ContentFrameContext.Provider value={frame}>{children}</ContentFrameContext.Provider>
+    </ContentFrameChannelContext.Provider>
+  );
 }
 
 /** The preview, as the `component` a `ContentFrame` renders. */

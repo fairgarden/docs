@@ -16,8 +16,9 @@ import type { Transpile } from './transpileSource';
 //   - `compileCss` — the PostCSS toolchain, only needed for demos with CSS files.
 // Keeping them out of the eager `useDemoController` chunk means a reader who never edits
 // never fetches them. `DemoRunner` is lazy, so the host must render the returned
-// `components` under a `Suspense` boundary — `CodeHighlighterClient` does, falling back to
-// the build-time render while the chunk resolves (see the `components` return doc).
+// `components` under a `Suspense` boundary — a demo's `ContentFrame` does (through
+// `bridgeLiveComponents`), falling back to the build-time render while the chunk resolves
+// (see the `components` return doc).
 type BuildEngineModule = { DemoRunner: React.ComponentType<DemoRunnerProps> };
 let buildEngineImport: Promise<BuildEngineModule> | null = null;
 function preloadBuildEngine(): Promise<BuildEngineModule> {
@@ -67,7 +68,7 @@ export interface UseDemoControllerResult {
    * Each node is the lazy `DemoRunner`, so the host MUST render it under a `Suspense`
    * boundary; that boundary's fallback should be the build-time render so a freshly
    * mounted preview (e.g. the first edit after `reset()`) shows the original rather
-   * than an empty frame while the chunk resolves. `CodeHighlighterClient` does this.
+   * than an empty frame while the chunk resolves. A demo's `ContentFrame` does this.
    */
   components: Record<string, React.ReactNode> | undefined;
   /** Current error message per variant (or `null` when it renders cleanly). */

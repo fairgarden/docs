@@ -151,14 +151,14 @@ import { useDemo } from '@fairgarden/docs/useDemo';
 
 // The frame renders the live component preview, and offers the variants beside it
 function DemoContentFrame(props) {
-  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, error } = useContentFrame();
 
   return (
     <div>
       <select
         value={selectedVariant}
-        onChange={(event) => selectVariant(event.target.value)}
-        disabled={loading}
+        onChange={(event) => selectVariant?.(event.target.value)}
+        disabled={!selectVariant}
       >
         {variants.map((variant) => (
           <option key={variant} value={variant}>
@@ -381,7 +381,8 @@ import { TypesCodeControllerContext } from './types';
 - **[CodeHighlighter](../code-highlighter/page.mdx)** - Displays and highlights source code
 - **[CodeProvider](../code-provider/page.mdx)** - Provides client-side code processing functions
 - **[`useCode`](../../hooks/use-code/page.mdx) Hook** - Integrates [`CodeHighlighter`](../code-highlighter/page.mdx) with controller state
-- **[`useDemo`](../../hooks/use-demo/page.mdx) Hook** - Extends [`useCode`](../../hooks/use-code/page.mdx) with live component preview capabilities
+- **[`useDemo`](../../hooks/use-demo/page.mdx) Hook** - Extends [`useCode`](../../hooks/use-code/page.mdx) for a demo's code, with the error of its live preview
+- **[`ContentFrame`](../code-highlighter/page.mdx#a-frame-for-the-preview)** - Renders the live component preview a controller builds
 
 export const metadata =
   /** @type {import('@fairgarden/docs/createSitemap/types').NextMetadata} */ ({

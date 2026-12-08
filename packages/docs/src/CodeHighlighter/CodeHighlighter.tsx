@@ -140,7 +140,8 @@ export function CodeHighlighter<T extends {}>(
       slug: props.slug,
       // The hosted form of a local URL, as the content gets it.
       url: props.urlPrefix && props.url ? replaceUrlPrefix(props.url, props.urlPrefix) : props.url,
-      component: <ContentFramePreview />,
+      // Nothing to place around a block of code alone.
+      component: props.components ? <ContentFramePreview /> : null,
       children: chunk,
       // The content generic can't be checked through the spread, as for the content's own props.
     } as ContentFrameProps<T>;

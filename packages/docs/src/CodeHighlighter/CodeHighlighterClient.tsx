@@ -15,7 +15,7 @@ import type { CodeHighlighterContextType, PreParsedCacheEntry } from './CodeHigh
 import { maybeCodeInitialData } from '../pipeline/loadIsomorphicCodeVariant/maybeCodeInitialData';
 import { hasAllVariants } from '../pipeline/loadIsomorphicCodeVariant/hasAllCodeVariants';
 import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
-import { ContentFrameContext } from './ContentFrameContext';
+import { ContentFrameChannelContext } from './ContentFrameContext';
 import { useControlledCode } from '../CodeControllerContext';
 import type { Selection } from '../CodeControllerContext';
 import {
@@ -1611,11 +1611,11 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
   );
 
   // A `ContentFrame` around this highlighter renders the preview: the content tells it
-  // the variants it has and the one it shows (see `useCode`). The frame in context may
-  // be an outer highlighter's, so only a framed one reports to it.
-  const contentFrame = React.useContext(ContentFrameContext);
-  const reportToFrame = props.framed ? contentFrame?.report : undefined;
-  const frameFocusRef = props.framed ? contentFrame?.focusRef : undefined;
+  // the variants it has and the one it has selected (see `useCode`). The frame in
+  // context may be an outer highlighter's, so only a framed one reports to it.
+  const frameChannel = React.useContext(ContentFrameChannelContext);
+  const reportToFrame = props.framed ? frameChannel?.report : undefined;
+  const frameFocusRef = props.framed ? frameChannel?.focusRef : undefined;
 
   const context: CodeHighlighterContextType = React.useMemo(
     () => ({

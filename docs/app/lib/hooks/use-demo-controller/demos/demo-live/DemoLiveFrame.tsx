@@ -21,7 +21,7 @@ export function DemoLiveFrame(props: ContentFrameProps<object>) {
   // @focus-start @padding 1
   // `component` is the live preview once the controller has built one, and `error` is
   // what that preview last threw: the frame shows it over the last good render.
-  const { variants, selectedVariant, selectVariant, loading, error } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, error } = useContentFrame();
 
   // Scroll-anchor session for variant swaps. Keeps the variant selector
   // pinned while the side-by-side demo/code panels reflow.
@@ -32,7 +32,7 @@ export function DemoLiveFrame(props: ContentFrameProps<object>) {
       if (anchorEl) {
         anchorScroll(anchorEl, 700);
       }
-      selectVariant(variant);
+      selectVariant?.(variant);
     },
     [selectVariant, anchorScroll],
   );
@@ -49,7 +49,7 @@ export function DemoLiveFrame(props: ContentFrameProps<object>) {
           variants={variantItems}
           selectedVariant={selectedVariant}
           onVariantChange={changeVariant}
-          disabled={loading}
+          disabled={!selectVariant}
         />
         <div className={`${styles.demoSurface} demo-component`}>
           <DemoError error={error} />

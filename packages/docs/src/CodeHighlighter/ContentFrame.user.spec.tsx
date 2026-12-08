@@ -92,25 +92,28 @@ function makePreview(label: string) {
  * the code below.
  */
 function Frame(props: ContentFrameProps<object>) {
-  const { variants, selectedVariant, selectVariant, loading, error, focusRef } = useContentFrame();
+  const { variants, selectedVariant, selectVariant, hasComponent, error, focusRef } =
+    useContentFrame();
   return (
     <section data-testid="frame">
       {variants.map((variant) => (
         <button
           key={variant}
           type="button"
-          disabled={loading}
+          disabled={!selectVariant}
           aria-pressed={variant === selectedVariant}
-          onClick={() => selectVariant(variant)}
+          onClick={() => selectVariant?.(variant)}
         >
           Show {variant}
         </button>
       ))}
-      <div data-testid="preview">
-        <button type="button" ref={focusRef} tabIndex={-1} data-testid="focus-target" />
-        {error ? <p role="alert">{error}</p> : null}
-        {props.component}
-      </div>
+      {hasComponent ? (
+        <div data-testid="preview">
+          <button type="button" ref={focusRef} tabIndex={-1} data-testid="focus-target" />
+          {error ? <p role="alert">{error}</p> : null}
+          {props.component}
+        </div>
+      ) : null}
       {props.children}
     </section>
   );
@@ -247,6 +250,46 @@ describe('CodeHighlighter with a ContentFrame', () => {
     expect(screen.queryByTestId('shrubs')).toBeNull();
     expect(screen.getByRole('button', { name: 'Show Herbs' }).getAttribute('aria-pressed')).toBe(
       'true',
+    );
+  });
+
+  it('tells the frame when the variant on show has no preview to frame', async () => {
+    const { Preview } = makePreview('herbs');
+    render(
+      <CodeHighlighter
+        precompute={code}
+        variants={['Herbs', 'Shrubs']}
+        components={{ Herbs: <Preview /> }}
+        Content={Content}
+        ContentLoading={Loading}
+        ContentFrame={Frame}
+      />,
+    );
+    await screen.findByTestId('content');
+    expect(screen.getByTestId('preview')).toBeTruthy();
+
+    act(() => screen.getByRole('button', { name: 'Show Shrubs' }).click());
+    expect(await screen.findByText('Shrubs')).toBeTruthy();
+    expect(screen.queryByTestId('preview')).toBeNull();
+  });
+
+  it('leaves the variants of the frame disabled under a content that selects none', async () => {
+    const { Preview } = makePreview('herbs');
+    function PlainContent() {
+      return <div data-testid="content" />;
+    }
+    render(
+      <CodeHighlighter
+        precompute={code}
+        components={{ Herbs: <Preview />, Shrubs: <Preview /> }}
+        Content={PlainContent}
+        ContentLoading={Loading}
+        ContentFrame={Frame}
+      />,
+    );
+    await screen.findByTestId('content');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Show Shrubs' }).disabled).toBe(
+      true,
     );
   });
 

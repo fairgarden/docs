@@ -703,7 +703,7 @@ function openInStackBlitz(variant: VariantCode) {
 
 `useDemo` inherits error handling from `useCode` and adds demo-specific safeguards:
 
-- **Missing components**: the frame's `component` is `null` when the selected variant has no component
+- **Missing components**: `useContentFrame().hasComponent` is `false` when the selected variant has no component, and the frame's `component` then renders nothing
 - **Missing slugs**: `demo.slug` falls back to the kebab-cased `name` when not provided explicitly
 - **Component render errors**: Use React Error Boundaries to catch component-specific issues
 

@@ -2,20 +2,21 @@
 export interface ContentFrameReport {
   /** The variants the content can show. */
   variants: string[];
-  /** The variant it shows. */
+  /** The variant it has selected. */
   selectedVariant: string;
-  /** Shows another variant. */
+  /** Selects another variant. */
   selectVariant: (variant: string | null) => void;
 }
 
-/** What a `ContentFrame` knows of the variants: from the server at first, then the content. */
+/** What a `ContentFrame` has from the content. */
 export interface ContentFrameState {
-  variants: string[];
-  selectedVariant: string;
-  /** Whether the content has yet to report, so no other variant can be shown. */
-  loading: boolean;
+  /** What the content last reported, or `null` before it has reported at all. */
+  content: Pick<ContentFrameReport, 'variants' | 'selectedVariant'> | null;
+  /** Whether a content is mounted that can select another variant. */
+  selectable: boolean;
 }
 
+/** Whether the two lists have the same items in the same order. */
 function haveSameItems(items: string[], others: string[]) {
   return items.length === others.length && items.every((item, index) => item === others[index]);
 }
@@ -23,21 +24,24 @@ function haveSameItems(items: string[], others: string[]) {
 /**
  * The frame's state after the content reports, or unmounts (`null`). The same object
  * when nothing changed, so a report on every commit costs no render. A content that
- * unmounts leaves the variant it showed on show.
+ * unmounts leaves the variant it had selected on show.
  */
 export function reduceContentFrameState(
   state: ContentFrameState,
   report: Pick<ContentFrameReport, 'variants' | 'selectedVariant'> | null,
 ): ContentFrameState {
   if (!report) {
-    return state.loading ? state : { ...state, loading: true };
+    return state.selectable ? { ...state, selectable: false } : state;
   }
   if (
-    !state.loading &&
-    state.selectedVariant === report.selectedVariant &&
-    haveSameItems(state.variants, report.variants)
+    state.selectable &&
+    state.content?.selectedVariant === report.selectedVariant &&
+    haveSameItems(state.content.variants, report.variants)
   ) {
     return state;
   }
-  return { variants: report.variants, selectedVariant: report.selectedVariant, loading: false };
+  return {
+    content: { variants: report.variants, selectedVariant: report.selectedVariant },
+    selectable: true,
+  };
 }
