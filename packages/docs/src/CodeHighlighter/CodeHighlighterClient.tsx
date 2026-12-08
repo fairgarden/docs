@@ -1658,7 +1658,10 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
   // Each variant's component renders here, through a portal into the slot the
   // fallback or the content shows it in, so it stays mounted across the swap
   // (see `PreviewSlot`). The content gets the slots in place of the components.
-  const { portals: previewPortals, previews } = usePreviewHost(bridgedComponents);
+  // Without a fallback that can show there is no swap: the slots then render the
+  // components in place, so they hydrate with the page.
+  const { portals, previews } = usePreviewHost(bridgedComponents);
+  const previewPortals = props.fallback && !props.skipFallback ? portals : undefined;
   // What the highlighter's contexts hold above it: the components get, through these
   // and the swap's own, what a slot on the shown side of the swap would get.
   const outerCoordinatedFallback = React.useContext(CoordinatedFallbackContext);

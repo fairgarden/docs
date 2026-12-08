@@ -209,31 +209,48 @@ also hoists the fallback up to the client, where its text is the DEFLATE diction
 used to decompress the `hastCompressed` source; a `ContentLoading` component that
 doesn't call it will throw. See the demo above for the full pattern.
 
-**The preview across the swap.** A demo's component stays mounted, with its state,
-when the `Content` replaces the `ContentLoading`. Both get each variant's component in
-a slot (the `component` and `components` props of `ContentLoading`, and the `component`
-the content's `useDemo` returns): render it where the preview goes, and
-`CodeHighlighter` renders the component once, through a portal it moves into the slot
-on the page (the first, if you render it twice). On the server the slot renders the
-component inline, so the HTML carries it. The slot and the portal's container are
-`display: contents` custom elements (`<fg-preview-slot>` and `<fg-preview>`) around the
-component's own: they add no box, and leave the HTML as valid as the component's own,
-but styles that target the preview's direct children see them.
+**The preview across the swap.** A demo's component stays mounted, with its React
+state, when the `Content` replaces the `ContentLoading`. Both get each variant's
+component in a slot (the `component` and `components` props of `ContentLoading`, and
+the `component` the content's `useDemo` returns): render it where the preview goes,
+and `CodeHighlighter` renders the component once, through a portal it moves into the
+slot on the page. On the server the slot renders the component inline, so the HTML
+carries it. A highlighter with no `ContentLoading`, or with `skipFallback`, never
+swaps: its slots render the component in place, and it hydrates with the page.
 
-Because the portal is the highlighter's, not the slot's:
+The slot and the portal's container are `display: contents` custom elements,
+`<fg-preview-slot>` and `<fg-preview>`, around the component's own elements: they add
+no box, and leave the HTML as valid as the component's own. They are still elements,
+though. A selector such as `.surface > *` or `.surface > :first-child` now matches
+`<fg-preview-slot>`, not the component's root: give the root a class of its own, or
+write `.surface > fg-preview-slot > fg-preview > *`.
+
+What the slot changes, because the portal is the highlighter's, not the slot's:
 
 - Providers, error and Suspense boundaries, and React event handlers that the
   `Content` or `ContentLoading` puts around the slot don't reach the component.
   Wrap the component itself instead, or provide them above the highlighter.
+- The `component` is the slot, not the demo's element: `cloneElement` or a check on
+  its `type` sees the slot.
 - The browser mounts the component fresh once the page has hydrated: the server's HTML
-  shows until it has, but state in that HTML (typed input, focus, scroll, an iframe's
-  page) starts over.
+  shows until it has, but anything done to that HTML (clicks, typed input, focus,
+  scroll, an iframe's page) starts over.
+- At the swap the component's DOM moves from one slot to the other, and leaves the
+  page for a moment on the way: React state survives, but focus, an iframe's page and
+  media playback don't.
 - A component that mounts with its slot, on hydration or when the content shows another
   variant, renders a pass after the slot: effects in the `Content` or `ContentLoading`
   find the server's HTML in the slot, or nothing, not yet the component. Across the swap
   the component is already mounted and in the new slot before those effects run.
+- Render a variant's component in one slot. With two, the first on the page gets it, and
+  the others keep the server's HTML, which nothing hydrates, or stay empty after a
+  client-side navigation. For a responsive layout, move the one slot with CSS rather than
+  rendering a hidden copy.
 - A slot that is hidden (an `<Activity mode="hidden">` or a Suspense boundary that
-  suspends again) keeps the component mounted until it shows again or is removed.
+  suspends again) keeps the component mounted until it shows again or is removed. A
+  Suspense fallback with no slot in it, such as a spinner around a lazily loaded
+  `Content`, does not: the component mounts again when the content arrives. The
+  `ContentLoading` a `LazyContent` inherits has the slot.
 
 ---
 

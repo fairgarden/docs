@@ -76,6 +76,31 @@ export function SwappingPage(props: {
 }
 
 /**
+ * A highlighter that never swaps: no fallback, or one it skips. Its content renders on
+ * the server, and the preview with it.
+ */
+export function createContentPage(
+  Preview: React.ComponentType,
+  options: { skipFallback?: boolean } = {},
+) {
+  return (
+    <CodeHighlighterClient
+      variants={['Default']}
+      precompute={readyCode}
+      components={{ Default: <Preview /> }}
+      fallback={
+        options.skipFallback ? (
+          <Loading component={toPreviewSlot('Default', <Preview />)} />
+        ) : undefined
+      }
+      skipFallback={options.skipFallback}
+    >
+      <Content />
+    </CodeHighlighterClient>
+  );
+}
+
+/**
  * The page the server-render and hydration tests share: a highlighter still showing its
  * loading state (it swaps only when the browser is idle), with the given preview.
  */

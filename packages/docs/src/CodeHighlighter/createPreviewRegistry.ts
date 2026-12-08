@@ -1,0 +1,174 @@
+import type { PreviewPortals } from './PreviewPortalsContext';
+import { PREVIEW_CONTAINER_TAG } from './PreviewSlot';
+
+/** What a registry asks its host (`usePreviewHost`) to do. */
+export interface PreviewRegistryEvents {
+  /**
+   * Render the variant's component into `container`, which is now in `slot`.
+   * `first` while the component has yet to mount.
+   */
+  show: (variant: string, slot: HTMLElement, container: HTMLElement, first: boolean) => void;
+  /** The variant has had no slot since the last commit: its last one is hidden, or gone. */
+  hide: (variant: string) => void;
+}
+
+/** The slots' side (`PreviewPortals`), and what the host tells the registry. */
+export interface PreviewRegistry extends PreviewPortals {
+  /** The variant's component has committed, so the server's HTML beside it can go. */
+  markReady: (variant: string) => void;
+  /** The variant's component has unmounted. */
+  forget: (variant: string) => void;
+  /** Cancels the pending checks, once the host unmounts. */
+  dispose: () => void;
+}
+
+/** The first of the slots in the document. */
+function findFirstSlot(slots: readonly HTMLElement[]): HTMLElement | undefined {
+  return [...slots].sort((slot, other) =>
+    // eslint-disable-next-line no-bitwise -- compareDocumentPosition returns a bitmask
+    slot.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+  )[0];
+}
+
+/** Removes everything beside the container in its slot: the server's HTML for the component. */
+function clearServerHtml(container: HTMLElement) {
+  const slot = container.parentElement;
+  if (!slot) {
+    return;
+  }
+  for (const node of Array.from(slot.childNodes)) {
+    if (node !== container) {
+      node.remove();
+    }
+  }
+}
+
+/**
+ * Where each variant's slots are, and the container its component renders into, for
+ * `usePreviewHost`. A variant's container goes into the first of its slots in the
+ * document, ahead of the server's HTML there, which stays until the component is ready.
+ * A variant left without a slot is reported once the commit is over, so a slot that
+ * replaces another in the same commit takes the component over first.
+ */
+export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewRegistry {
+  const slots = new Map<string, HTMLElement[]>();
+  const containers = new Map<string, HTMLElement>();
+  const mounted = new Set<string>();
+  const ready = new Set<string>();
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  function getContainer(variant: string) {
+    let container = containers.get(variant);
+    if (!container) {
+      container = document.createElement(PREVIEW_CONTAINER_TAG);
+      container.style.display = 'contents';
+      containers.set(variant, container);
+    }
+    return container;
+  }
+
+  function update(variant: string) {
+    const slot = findFirstSlot(slots.get(variant) ?? []);
+    const pending = timers.get(variant);
+    if (slot) {
+      if (pending !== undefined) {
+        clearTimeout(pending);
+        timers.delete(variant);
+      }
+      // Into the slot before the component mounts or moves, so it lays out in place;
+      // never into a slot inside the component itself.
+      const container = getContainer(variant);
+      if (container.parentNode !== slot && !container.contains(slot)) {
+        if (ready.has(variant)) {
+          slot.replaceChildren(container);
+        } else {
+          slot.prepend(container);
+        }
+      }
+      const first = !mounted.has(variant);
+      mounted.add(variant);
+      events.show(variant, slot, container, first);
+      return;
+    }
+    if (pending === undefined) {
+      timers.set(
+        variant,
+        setTimeout(() => {
+          timers.delete(variant);
+          if (!slots.get(variant)?.length) {
+            events.hide(variant);
+          }
+        }, 0),
+      );
+    }
+  }
+
+  return {
+    register(variant, slot) {
+      slots.set(variant, [...(slots.get(variant) ?? []), slot]);
+      update(variant);
+    },
+    unregister(variant, slot) {
+      slots.set(
+        variant,
+        (slots.get(variant) ?? []).filter((other) => other !== slot),
+      );
+      update(variant);
+    },
+    markReady(variant) {
+      ready.add(variant);
+      clearServerHtml(getContainer(variant));
+    },
+    forget(variant) {
+      mounted.delete(variant);
+      ready.delete(variant);
+    },
+    dispose() {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    },
+  };
+}
+
+interface RemovalWatch {
+  node: Node;
+  onRemoved: () => void;
+}
+
+const removalWatches = new Set<RemovalWatch>();
+let removalObserver: MutationObserver | undefined;
+
+function stopObservingIfIdle() {
+  if (removalWatches.size === 0) {
+    removalObserver?.disconnect();
+    removalObserver = undefined;
+  }
+}
+
+/**
+ * Calls `onRemoved` once `node` has left the document, which nothing else reports for
+ * a hidden slot. One observer serves every watch on the page, and only while there is
+ * one. Returns a function that stops watching.
+ */
+export function observeRemoval(node: Node, onRemoved: () => void): () => void {
+  const watch: RemovalWatch = { node, onRemoved };
+  removalWatches.add(watch);
+  if (!removalObserver) {
+    removalObserver = new MutationObserver(() => {
+      for (const entry of Array.from(removalWatches)) {
+        if (!entry.node.isConnected) {
+          removalWatches.delete(entry);
+          entry.onRemoved();
+        }
+      }
+      stopObservingIfIdle();
+    });
+    removalObserver.observe(document, { childList: true, subtree: true });
+  }
+  return () => {
+    removalWatches.delete(watch);
+    stopObservingIfIdle();
+  };
+}

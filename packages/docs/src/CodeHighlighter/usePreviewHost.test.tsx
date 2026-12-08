@@ -1,8 +1,12 @@
 /**
  * @vitest-environment jsdom
+ *
+ * The React side of the preview host: mounting each variant's component through a
+ * portal, and keeping or unmounting it as its slots come and go. Where the container
+ * goes is `createPreviewRegistry`'s, tested in `createPreviewRegistry.test.ts`.
  */
 import * as React from 'react';
-import { describe, it, expect, beforeAll, onTestFinished, vi } from 'vitest';
+import { describe, it, expect, beforeAll, onTestFinished } from 'vitest';
 import { render, act } from '@testing-library/react';
 import { usePreviewHost } from './usePreviewHost';
 import type { PreviewPortals } from './PreviewPortalsContext';
@@ -23,11 +27,11 @@ function renderHost(components: Components) {
     }, [host.portals]);
     return host.previews;
   }
-  const { unmount } = render(<Host />);
+  render(<Host />);
   if (!portals) {
     throw new Error('The host gave no registry');
   }
-  return { portals, unmount };
+  return { portals };
 }
 
 /** A slot on the page, as a `PreviewSlot` leaves it, holding the given server HTML. */
@@ -61,16 +65,6 @@ describe('usePreviewHost', () => {
     expect(slot.querySelector('fg-preview > [data-testid="herbs"]')).not.toBeNull();
   });
 
-  it('shows the component in the first slot in the document, whatever the order they register in', () => {
-    const { portals } = renderHost({ Herbs });
-    const first = addSlot();
-    const second = addSlot();
-    act(() => portals.register('Herbs', second));
-    act(() => portals.register('Herbs', first));
-    expect(first.querySelector('[data-testid="herbs"]')).not.toBeNull();
-    expect(second.childNodes).toHaveLength(0);
-  });
-
   it('leaves the server HTML in the slot until the component has committed', async () => {
     let resolve: () => void = () => {};
     const loaded = new Promise<void>((done) => {
@@ -93,16 +87,19 @@ describe('usePreviewHost', () => {
     expect(slot.querySelector('[data-testid="herbs"]')).not.toBeNull();
   });
 
-  it('never moves the component into a slot inside itself', () => {
+  it('keeps the component through a move between slots in one commit', async () => {
     const { portals } = renderHost({ Herbs });
-    const slot = addSlot();
-    act(() => portals.register('Herbs', slot));
-    const container = slot.firstElementChild;
-    const inner = document.createElement('fg-preview-slot');
-    container?.append(inner);
-    act(() => portals.unregister('Herbs', slot));
-    act(() => portals.register('Herbs', inner));
-    expect(slot.firstElementChild).toBe(container);
+    const from = addSlot();
+    const to = addSlot();
+    act(() => portals.register('Herbs', from));
+    const component = from.querySelector('[data-testid="herbs"]');
+    act(() => {
+      portals.unregister('Herbs', from);
+      from.remove();
+      portals.register('Herbs', to);
+    });
+    await afterCommit();
+    expect(to.querySelector('[data-testid="herbs"]')).toBe(component);
   });
 
   it('unmounts the component once its slot has left the document', async () => {
@@ -131,34 +128,5 @@ describe('usePreviewHost', () => {
       await Promise.resolve();
     });
     expect(slot.querySelector('[data-testid="herbs"]')).toBeNull();
-  });
-
-  it('keeps the component through a move between slots in one commit', async () => {
-    const { portals } = renderHost({ Herbs });
-    const from = addSlot();
-    const to = addSlot();
-    act(() => portals.register('Herbs', from));
-    const component = from.querySelector('[data-testid="herbs"]');
-    act(() => {
-      portals.unregister('Herbs', from);
-      from.remove();
-      portals.register('Herbs', to);
-    });
-    await afterCommit();
-    expect(to.querySelector('[data-testid="herbs"]')).toBe(component);
-  });
-
-  it('leaves no timer behind when it unmounts', () => {
-    vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const { portals, unmount } = renderHost({ Herbs });
-    const slot = addSlot();
-    act(() => portals.register('Herbs', slot));
-    act(() => portals.unregister('Herbs', slot));
-    expect(vi.getTimerCount()).toBe(1);
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

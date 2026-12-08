@@ -13,7 +13,9 @@ import { PreviewPortalsContext } from './PreviewPortalsContext';
  * which it moves into the slot on the page (see `usePreviewHost`). React keeps a
  * portal's children while their container stays the same node, so the preview keeps
  * its state through the swap. On the server the slot renders the component inline,
- * in the same container markup, so the HTML carries it.
+ * in the same container markup, so the HTML carries it. A highlighter that never swaps
+ * (no fallback, or a skipped one) provides no registry, and its slots render the
+ * component inline on the client too, so it hydrates in place.
  *
  * The component's React parent is the highlighter, not the `Content` or
  * `ContentLoading` that places it: providers, error and Suspense boundaries, and
@@ -46,9 +48,10 @@ export interface PreviewSlotProps {
 }
 
 /**
- * Where a variant's component renders. Inline on the server, so the HTML carries it;
- * on the client, an empty box the highlighter moves the component's container into.
- * Slot and container are `display: contents` custom elements: no box of their own.
+ * Where a variant's component renders. Inline on the server, so the HTML carries it, and
+ * without a registry; otherwise an empty box the highlighter moves the component's
+ * container into. Slot and container are `display: contents` custom elements: no box of
+ * their own.
  */
 export function PreviewSlot(props: PreviewSlotProps) {
   const { variant, children } = props;

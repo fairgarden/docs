@@ -186,15 +186,15 @@ Nesting the markdown exposes a few pipeline limits:
 - A demo's preview stays mounted when the code content replaces the loading fallback:
   `CodeHighlighterClient` renders each variant's component through a portal into the
   `PreviewSlot` the fallback or the content shows it in (`CodeHighlighter/PreviewSlot.tsx`,
-  `CodeHighlighter/usePreviewHost.tsx`). The component's React parent is the highlighter, so
-  a wrapper the demo's `Content` puts around the slot doesn't reach it, and the browser mounts
-  it fresh after hydration (the server's HTML shows until it has). The slot and its container
-  are custom elements (`fg-preview-slot`, `fg-preview`): any `span` or `div` around arbitrary
-  content fails link-check's HTML validation somewhere, a `<div>` preview under a `span` or a
-  `div` in a `<p>`.
-  The rest of the demo still remounts, so E2E tests that use its code section must wait for
-  the content first: the tabs stop being disabled, and an inline copy button is relabeled
-  from `Copy code` to `Copy <file> source`.
+  `CodeHighlighter/usePreviewHost.tsx`, `CodeHighlighter/createPreviewRegistry.ts`). The
+  component's React parent is the highlighter, so a wrapper the demo's `Content` puts around
+  the slot doesn't reach it. The slot and its container are custom elements (`fg-preview-slot`,
+  `fg-preview`): any `span` or `div` around arbitrary content fails link-check's HTML
+  validation somewhere, a `<div>` preview under a `span` or a `div` in a `<p>`.
+- E2E tests that interact with a preview must still wait for the content first: the tabs stop
+  being disabled, and an inline copy button is relabeled from `Copy code` to
+  `Copy <file> source`. Until the browser has mounted the preview, it is the server's inert
+  HTML, and the swap moves its DOM, which drops focus and reloads iframes.
 - Keep the fixed waits in live-editing e2e tests (`demo-live/test.ts`, `live-garden/test.ts`).
   While the editing engine warms up, the browser accepts keystrokes the engine never hears,
   and no DOM state tells the two apart. Retrying the edit does not help either: retyping the

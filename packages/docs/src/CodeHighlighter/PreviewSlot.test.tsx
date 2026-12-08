@@ -12,30 +12,37 @@ import { render, screen, act, waitFor } from '@testing-library/react';
 import { CoordinatedFallbackContext } from '../CoordinatedLazy/CoordinatedFallbackContext';
 import { useCodeFallback } from './useCodeFallback';
 import { toPreviewSlot } from './toPreviewSlots';
-import { Content, SwappingPage, createLoadingPage, makePreview } from './PreviewSlot.testUtils';
+import {
+  Content,
+  SwappingPage,
+  createContentPage,
+  createLoadingPage,
+  makePreview,
+} from './PreviewSlot.testUtils';
 import type { ContentLoadingProps } from './types';
 
-/**
- * The server's HTML for `createLoadingPage`, as `PreviewSlot.server.test.tsx` shows it.
- * Hydrating fails on a slot that no longer matches it.
- */
-const SERVER_HTML =
+// The server's HTML for `createLoadingPage` and `createContentPage`, as
+// `PreviewSlot.server.test.tsx` shows it. Hydrating fails on a slot that no longer matches.
+const LOADING_SERVER_HTML =
   '<div data-testid="loading"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>';
+const CONTENT_SERVER_HTML =
+  '<div data-testid="content"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>';
 
 beforeAll(() => {
   // Lets `act` flush effects and updates.
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
-/** Hydrates the server's HTML for the loading page, with `Preview` on the client. */
-async function hydrateLoadingPage(Preview: React.ComponentType) {
+/** Hydrates `html`, the server's for `page`, and returns its slot and any recoverable errors. */
+async function hydratePage(html: string, page: React.ReactElement) {
   const container = document.createElement('div');
-  container.innerHTML = SERVER_HTML;
+  container.innerHTML = html;
   document.body.append(container);
+  const serverPreview = container.querySelector('[data-testid="preview"]');
   const errors: unknown[] = [];
   let root: ReactDOMClient.Root | undefined;
   await act(async () => {
-    root = ReactDOMClient.hydrateRoot(container, createLoadingPage(Preview), {
+    root = ReactDOMClient.hydrateRoot(container, page, {
       onRecoverableError: (error) => errors.push(error),
     });
   });
@@ -45,12 +52,18 @@ async function hydrateLoadingPage(Preview: React.ComponentType) {
   }
   return {
     slot,
+    serverPreview,
     errors,
     cleanup() {
       act(() => root?.unmount());
       container.remove();
     },
   };
+}
+
+/** Hydrates the server's HTML for the loading page, with `Preview` on the client. */
+function hydrateLoadingPage(Preview: React.ComponentType) {
+  return hydratePage(LOADING_SERVER_HTML, createLoadingPage(Preview));
 }
 
 /** Waits out the highlighter's check, after a commit, for a slot that's hidden or gone. */
@@ -73,6 +86,22 @@ describe('PreviewSlot', () => {
       expect(page.slot.childNodes).toHaveLength(1);
       const previews = page.slot.querySelectorAll('fg-preview > [data-testid="preview"]');
       expect(previews).toHaveLength(1);
+      expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+    } finally {
+      page.cleanup();
+    }
+  });
+
+  it.each([
+    ['no fallback', {}],
+    ['a fallback it skips', { skipFallback: true }],
+  ])('hydrates the component in place in a highlighter with %s', async (_, options) => {
+    const { Preview, counts } = makePreview();
+    const page = await hydratePage(CONTENT_SERVER_HTML, createContentPage(Preview, options));
+    try {
+      expect(page.errors).toEqual([]);
+      // Nothing to keep mounted across a swap, so the server's element is the component's.
+      expect(page.slot.querySelector('[data-testid="preview"]')).toBe(page.serverPreview);
       expect(counts).toEqual({ mounts: 1, unmounts: 0 });
     } finally {
       page.cleanup();
