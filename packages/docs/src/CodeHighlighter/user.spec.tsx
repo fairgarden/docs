@@ -476,6 +476,22 @@ describe('CodeHighlighter demo preview', () => {
     expect(counts).toEqual({ mounts: 1, unmounts: 0 });
   });
 
+  it('keeps the preview a visitor already sees when the code replaces the loading state later', async () => {
+    const { Preview, counts } = makePreview();
+    render(<SwappingPage Preview={Preview} enhanceAfter="idle" />);
+
+    // The loading state shows first, with the preview in it.
+    const preview = screen.getByTestId('preview');
+    expect(screen.getByTestId('loading').contains(preview)).toBe(true);
+
+    // The same element, with the same state, is in the content once it arrives.
+    const content = await screen.findByTestId('content');
+    expect(screen.getByTestId('preview')).toBe(preview);
+    expect(content.contains(preview)).toBe(true);
+    expect(preview.dataset.id).toBe('1');
+    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+  });
+
   it('shows the preview of the variant the user switches to, and unmounts the last', async () => {
     const herbs = makePreview('herbs');
     const shrubs = makePreview('shrubs');

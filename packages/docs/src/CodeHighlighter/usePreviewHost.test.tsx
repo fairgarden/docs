@@ -6,6 +6,7 @@
  * goes is `createPreviewRegistry`'s, tested in `createPreviewRegistry.test.ts`.
  */
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { describe, it, expect, beforeAll, onTestFinished } from 'vitest';
 import { render, act } from '@testing-library/react';
 import { usePreviewHost } from './usePreviewHost';
@@ -63,6 +64,30 @@ describe('usePreviewHost', () => {
     const slot = addSlot();
     act(() => portals.register('Herbs', slot));
     expect(slot.querySelector('fg-preview > [data-testid="herbs"]')).not.toBeNull();
+  });
+
+  it('mounts a component at once in a slot with nothing to show in its place', () => {
+    const { portals } = renderHost({ Herbs });
+    const slot = addSlot();
+    let mountedAtOnce = false;
+    act(() => {
+      // As a slot's layout effect registers it: only urgent updates have rendered after.
+      ReactDOM.flushSync(() => portals.register('Herbs', slot));
+      mountedAtOnce = slot.querySelector('[data-testid="herbs"]') !== null;
+    });
+    expect(mountedAtOnce).toBe(true);
+  });
+
+  it('lets a component mount in its own time while the server HTML shows in its place', () => {
+    const { portals } = renderHost({ Herbs });
+    const slot = addSlot('<b data-testid="server">server</b>');
+    let mountedAtOnce = false;
+    act(() => {
+      ReactDOM.flushSync(() => portals.register('Herbs', slot));
+      mountedAtOnce = slot.querySelector('[data-testid="herbs"]') !== null;
+    });
+    expect(mountedAtOnce).toBe(false);
+    expect(slot.querySelector('[data-testid="herbs"]')).not.toBeNull();
   });
 
   it('leaves the server HTML in the slot until the component has committed', async () => {

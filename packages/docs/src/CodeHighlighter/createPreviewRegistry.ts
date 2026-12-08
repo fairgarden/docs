@@ -5,9 +5,10 @@ import { PREVIEW_CONTAINER_TAG } from './PreviewSlot';
 export interface PreviewRegistryEvents {
   /**
    * Render the variant's component into `container`, which is now in `slot`.
-   * `first` while the component has yet to mount.
+   * `covered` while the server's HTML shows in the component's place, so it can take
+   * its time to mount.
    */
-  show: (variant: string, slot: HTMLElement, container: HTMLElement, first: boolean) => void;
+  show: (variant: string, slot: HTMLElement, container: HTMLElement, covered: boolean) => void;
   /** The variant has had no slot since the last commit: its last one is hidden, or gone. */
   hide: (variant: string) => void;
 }
@@ -16,7 +17,7 @@ export interface PreviewRegistryEvents {
 export interface PreviewRegistry extends PreviewPortals {
   /** The variant's component has committed, so the server's HTML beside it can go. */
   markReady: (variant: string) => void;
-  /** The variant's component has unmounted. */
+  /** The variant's component has unmounted, so its next mount isn't ready. */
   forget: (variant: string) => void;
   /** Cancels the pending checks, once the host unmounts. */
   dispose: () => void;
@@ -46,14 +47,14 @@ function clearServerHtml(container: HTMLElement) {
 /**
  * Where each variant's slots are, and the container its component renders into, for
  * `usePreviewHost`. A variant's container goes into the first of its slots in the
- * document, ahead of the server's HTML there, which stays until the component is ready.
- * A variant left without a slot is reported once the commit is over, so a slot that
- * replaces another in the same commit takes the component over first.
+ * document, ahead of the server's HTML there, which stays until the component is ready,
+ * and goes with a container that moves on before then. A variant left without a slot is
+ * reported once the commit is over, so a slot that replaces another in the same commit
+ * takes the component over first.
  */
 export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewRegistry {
   const slots = new Map<string, HTMLElement[]>();
   const containers = new Map<string, HTMLElement>();
-  const mounted = new Set<string>();
   const ready = new Set<string>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -78,16 +79,19 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       // Into the slot before the component mounts or moves, so it lays out in place;
       // never into a slot inside the component itself.
       const container = getContainer(variant);
-      if (container.parentNode !== slot && !container.contains(slot)) {
+      const from = container.parentNode;
+      if (from !== slot && !container.contains(slot)) {
         if (ready.has(variant)) {
           slot.replaceChildren(container);
+        } else if (from && !slot.hasChildNodes()) {
+          // The server's HTML beside it comes along, to show until the component is ready.
+          slot.append(...Array.from(from.childNodes));
         } else {
           slot.prepend(container);
         }
       }
-      const first = !mounted.has(variant);
-      mounted.add(variant);
-      events.show(variant, slot, container, first);
+      const covered = !ready.has(variant) && container.nextSibling !== null;
+      events.show(variant, slot, container, covered);
       return;
     }
     if (pending === undefined) {
@@ -120,7 +124,6 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       clearServerHtml(getContainer(variant));
     },
     forget(variant) {
-      mounted.delete(variant);
       ready.delete(variant);
     },
     dispose() {

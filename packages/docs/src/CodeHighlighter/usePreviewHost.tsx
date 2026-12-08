@@ -44,23 +44,25 @@ function PreviewReady(props: { variant: string; onReady: (variant: string) => vo
  * register with (see `createPreviewRegistry`), and a portal for each variant with a
  * slot on the page, to render somewhere that stays mounted through the swap.
  *
- * A component's first mount is a transition, so a page of previews mounts without one
- * long task; the server's HTML shows until it has. With no slot registered the
- * component unmounts, unless its slot is only hidden: a Suspense boundary that suspends
- * again, or an `<Activity mode="hidden">`, unregisters the slot but leaves it in the
- * document, and the component stays mounted there until it shows again or the slot is
- * removed.
+ * While the server's HTML shows in a component's place its mount is a transition, so a
+ * hydrated page of previews mounts without one long task. With nothing to show there,
+ * on a page the browser rendered, it mounts with its slot, before the next paint.
+ *
+ * With no slot registered the component unmounts, unless its slot is only hidden: a
+ * Suspense boundary that suspends again, or an `<Activity mode="hidden">`, unregisters
+ * the slot but leaves it in the document, and the component stays mounted there until
+ * it shows again or the slot is removed.
  */
 export function usePreviewHost(components: Components | undefined) {
   const [shown, setShown] = React.useState<Record<string, Shown>>({});
   const [registry] = React.useState(() =>
     createPreviewRegistry({
-      show(variant, slot, container, first) {
+      show(variant, slot, container, covered) {
         const showInSlot = (previous: Record<string, Shown>) =>
           previous[variant]?.slot === slot && !previous[variant].hidden
             ? previous
             : { ...previous, [variant]: { slot, container } };
-        if (first) {
+        if (covered) {
           React.startTransition(() => setShown(showInSlot));
         } else {
           setShown(showInSlot);

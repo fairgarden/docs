@@ -6,6 +6,7 @@
  * mounted, switching variant) are in `user.spec.tsx`.
  */
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import * as ReactDOMClient from 'react-dom/client';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, act, waitFor } from '@testing-library/react';
@@ -135,6 +136,54 @@ describe('PreviewSlot', () => {
       expect(page.slot.childNodes).toHaveLength(1);
     } finally {
       page.cleanup();
+    }
+  });
+
+  it('keeps the server HTML through a swap that comes before the component has committed', async () => {
+    let resolve: () => void = () => {};
+    const loaded = new Promise<void>((done) => {
+      resolve = done;
+    });
+    function Suspending() {
+      React.use(loaded);
+      return <span data-testid="preview" data-id="client" />;
+    }
+    const page = await hydratePage(LOADING_SERVER_HTML, <SwappingPage Preview={Suspending} />);
+    try {
+      // The content has replaced the loading state, and shows the server's component.
+      const content = await screen.findByTestId('content');
+      expect(page.errors).toEqual([]);
+      expect(content.contains(page.serverPreview)).toBe(true);
+
+      await act(async () => {
+        resolve();
+        await loaded;
+      });
+      const after = content.querySelectorAll<HTMLElement>('[data-testid="preview"]');
+      expect(after).toHaveLength(1);
+      expect(after[0].dataset.id).toBe('client');
+    } finally {
+      page.cleanup();
+    }
+  });
+
+  it('shows the component with the loading state on a page the browser renders', () => {
+    const { Preview } = makePreview();
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = ReactDOMClient.createRoot(container);
+    try {
+      let shownAtOnce = false;
+      act(() => {
+        // With no server HTML to show in its place, the component can't come a frame late.
+        ReactDOM.flushSync(() => root.render(createLoadingPage(Preview)));
+        shownAtOnce =
+          container.querySelector('[data-testid="loading"] [data-testid="preview"]') !== null;
+      });
+      expect(shownAtOnce).toBe(true);
+    } finally {
+      act(() => root.unmount());
+      container.remove();
     }
   });
 

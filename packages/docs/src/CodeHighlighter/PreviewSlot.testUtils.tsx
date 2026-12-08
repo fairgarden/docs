@@ -55,18 +55,27 @@ export function Content({ variant = 'Default' }: { variant?: string }) {
   return <div data-testid="content">{components?.[variant]}</div>;
 }
 
-/** A highlighter that swaps once mounted, with one slot in its fallback and its content. */
+/**
+ * A highlighter that swaps with its first render, or a moment after it with
+ * `enhanceAfter="idle"`, with one slot in its fallback and its content.
+ */
 export function SwappingPage(props: {
   Preview: React.ComponentType;
   fallback?: React.ComponentType<ContentLoadingProps<{}>>;
+  enhanceAfter?: 'init' | 'idle';
   children?: React.ReactNode;
 }) {
-  const { Preview, fallback: Fallback = Loading, children = <Content /> } = props;
+  const {
+    Preview,
+    fallback: Fallback = Loading,
+    enhanceAfter = 'init',
+    children = <Content />,
+  } = props;
   return (
     <CodeHighlighterClient
       variants={['Default']}
       precompute={readyCode}
-      enhanceAfter="init"
+      enhanceAfter={enhanceAfter}
       components={{ Default: <Preview /> }}
       fallback={<Fallback component={toPreviewSlot('Default', <Preview />)} />}
     >

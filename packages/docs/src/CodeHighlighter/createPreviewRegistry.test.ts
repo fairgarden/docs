@@ -8,7 +8,7 @@ interface Shown {
   variant: string;
   slot: HTMLElement;
   container: HTMLElement;
-  first: boolean;
+  covered: boolean;
 }
 
 /** A registry that records what it asks its host to show and hide. */
@@ -16,8 +16,8 @@ function createRecordingRegistry() {
   const shown: Shown[] = [];
   const hidden: string[] = [];
   const registry = createPreviewRegistry({
-    show: (variant, slot, container, first) => {
-      shown.push({ variant, slot, container, first });
+    show: (variant, slot, container, covered) => {
+      shown.push({ variant, slot, container, covered });
     },
     hide: (variant) => {
       hidden.push(variant);
@@ -98,16 +98,61 @@ describe('createPreviewRegistry', () => {
     expect(slot.firstChild).toBe(container);
   });
 
-  it('shows a variant as a first mount until it is forgotten', () => {
+  it('takes the server HTML along when a component that is not ready moves to an empty slot', () => {
     const { registry, shown } = createRecordingRegistry();
-    const from = addSlot();
+    const from = addSlot('<b>server</b>');
     const to = addSlot();
     registry.register('Herbs', from);
     registry.unregister('Herbs', from);
     registry.register('Herbs', to);
-    registry.forget('Herbs');
+    expect(Array.from(to.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'B']);
+
+    registry.markReady('Herbs');
+    expect(Array.from(to.childNodes)).toEqual([shown[0].container]);
+  });
+
+  it('leaves the server HTML behind for a slot that holds its own', () => {
+    const { registry } = createRecordingRegistry();
+    const from = addSlot('<b>server</b>');
+    const to = addSlot('<i>own</i>');
     registry.register('Herbs', from);
-    expect(shown.map((entry) => entry.first)).toEqual([true, false, true]);
+    registry.unregister('Herbs', from);
+    registry.register('Herbs', to);
+    expect(Array.from(to.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'I']);
+  });
+
+  it('shows a variant as covered only where the server HTML shows in its place', () => {
+    const { registry, shown } = createRecordingRegistry();
+    registry.register('Herbs', addSlot('<b>server</b>'));
+    registry.register('Shrubs', addSlot());
+    expect(shown.map((entry) => entry.covered)).toEqual([true, false]);
+  });
+
+  it('shows a variant as covered until its component is ready', () => {
+    const { registry, shown } = createRecordingRegistry();
+    const from = addSlot('<b>server</b>');
+    const to = addSlot();
+    registry.register('Herbs', from);
+    registry.unregister('Herbs', from);
+    registry.register('Herbs', to);
+    registry.markReady('Herbs');
+    registry.unregister('Herbs', to);
+    registry.register('Herbs', from);
+    expect(shown.map((entry) => entry.covered)).toEqual([true, true, false]);
+  });
+
+  it('keeps the server HTML again for a component it has forgotten', () => {
+    const { registry, shown } = createRecordingRegistry();
+    const slot = addSlot();
+    registry.register('Herbs', slot);
+    registry.markReady('Herbs');
+    registry.unregister('Herbs', slot);
+    registry.forget('Herbs');
+
+    const next = addSlot('<b>server</b>');
+    registry.register('Herbs', next);
+    expect(Array.from(next.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'B']);
+    expect(shown.at(-1)?.covered).toBe(true);
   });
 
   it('hides a variant left without a slot once the commit is over, unless a slot takes it', async () => {
