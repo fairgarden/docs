@@ -18,6 +18,10 @@ compressed residual are prepared up front via `prepareInitialSource`.
 The heavy load/parse pipeline lives behind the dynamically-imported loaders, so it
 never reaches the path that renders precomputed content.
 
+A `ContentFrame` goes around the chunk, with the preview in it: whatever the chunk
+then shows or swaps (a streamed fallback, the loading state, the content), the
+preview is outside it.
+
 **CodeHighlighter Props:**
 
 | Prop                    | Type                                           | Default   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -26,6 +30,7 @@ never reaches the path that renders precomputed content.
 | collapseToEmpty         | `boolean`                                      | -         | Render-time "collapse to empty": collapse the code block to an empty window so&#xA;the whole block is hidden until expanded. Threaded into `contentProps` and&#xA;consumed by `useCode`/`<Pre>`. Runtime-only — the precomputed HAST is&#xA;unchanged.                                                                                                                                                                                                                                                                      |
 | initialExpanded         | `boolean`                                      | -         | Whether the (collapsible) code block starts expanded. Threaded into&#xA;`contentProps` so both `useCode` and the loading fallback honor it.                                                                                                                                                                                                                                                                                                                                                                                 |
 | Content\*               | `React.ComponentType<ContentProps<{}>>`        | -         | Component to render the code content and preview                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ContentFrame            | `React.ComponentType<ContentFrameProps<{}>>`   | -         | Component that renders the preview once, around the loading state and the content.&#xA;It gets the preview as `component` and the two as `children`, and `ContentLoading`&#xA;and `Content` get no `component` or `components` of their own. The preview is then&#xA;outside what swaps: it hydrates with the page, and keeps its state and its DOM when&#xA;the content replaces the loading state.                                                                                                                        |
 | ContentLoading          | `React.ComponentType<ContentLoadingProps<{}>>` | -         | Component to show while code is being loaded or processed                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | code                    | `Code`                                         | -         | Static code content with variants and metadata                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | components              | `Components`                                   | -         | React components for live preview alongside code                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -248,6 +253,17 @@ so this hook simply passes props through.
 type ReturnValue = UseCodeFallbackResult;
 ```
 
+### useContentFrame
+
+For a `ContentFrame`: what belongs beside the preview it renders. The content gets
+the same error from `useDemo`, but the preview is the frame's to place.
+
+**useContentFrame Return Value:**
+
+```tsx
+type ReturnValue = UseContentFrameResult;
+```
+
 ## Additional Types
 
 ### UseCodeFallbackResult
@@ -286,6 +302,18 @@ type UseCodeFallbackResult = {
    * attributes. `null` when there's no source to paint.
    */
   code?: React.ReactNode;
+};
+```
+
+### UseContentFrameResult
+
+```typescript
+type UseContentFrameResult = {
+  /**
+   * The runtime error of the live preview on show, or `null` when it rendered cleanly
+   * (and outside a `ContentFrame`).
+   */
+  error: string | null;
 };
 ```
 
@@ -336,6 +364,11 @@ type CodeClientRenderingProps = {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
+  /**
+   * A `ContentFrame` around the highlighter renders the component, so neither the
+   * fallback nor the content gets it: the content only reports the variant it shows.
+   */
+  framed?: boolean;
 };
 ```
 
@@ -627,6 +660,11 @@ type CodeHighlighterClientProps = {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
+  /**
+   * A `ContentFrame` around the highlighter renders the component, so neither the
+   * fallback nor the content gets it: the content only reports the variant it shows.
+   */
+  framed?: boolean;
 };
 ```
 
@@ -640,6 +678,14 @@ Generic type T allows for custom props to be passed to Content and ContentLoadin
 type CodeHighlighterProps<T extends {}> = {
   /** Component to show while code is being loaded or processed */
   ContentLoading?: React.ComponentType<ContentLoadingProps<T>>;
+  /**
+   * Component that renders the preview once, around the loading state and the content.
+   * It gets the preview as `component` and the two as `children`, and `ContentLoading`
+   * and `Content` get no `component` or `components` of their own. The preview is then
+   * outside what swaps: it hydrates with the page, and keeps its state and its DOM when
+   * the content replaces the loading state.
+   */
+  ContentFrame?: React.ComponentType<ContentFrameProps<T>>;
   /**
    * Render-time "collapse to empty": collapse the code block to an empty window so
    * the whole block is hidden until expanded. Threaded into `contentProps` and
@@ -867,6 +913,16 @@ type CollapseMap = { [key: number]: { offset: number; comments: string[]; bounda
 
 ```typescript
 type Components = { [key: string]: React.ReactNode };
+```
+
+### ContentFrameProps
+
+Props of a `ContentFrame`: the component that renders a demo's preview once, around
+the loading state and the content, with the `contentProps` they get too.
+
+```typescript
+type ContentFrameProps<T extends {}> = CodeIdentityProps &
+  T & { component: React.ReactNode; children: React.ReactNode };
 ```
 
 ### ContentLoadingFile
@@ -1463,5 +1519,5 @@ type VariantSource = string | HastRoot | { hastJson: string } | { hastCompressed
 
 ## Export Groups
 
-- `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `mergeComments`, `CodeHighlighter`
-- `CodeHighlighterTypes`: `Components`, `Transforms`, `ExternalImportItem`, `Externals`, `HastRoot`, `VariantSource`, `VariantExtraFiles`, `VariantCode`, `Code`, `CollapseMap`, `ControlledVariantExtraFiles`, `ControlledVariantCode`, `ControlledCode`, `ContentProps`, `Fallbacks`, `ContentLoadingFile`, `ContentLoadingVariant`, `BaseContentLoadingProps`, `ContentLoadingProps`, `LoadCodeMeta`, `LoadVariantMeta`, `LoadSource`, `TransformSource`, `ParseSource`, `SourceTransformer`, `SourceTransformers`, `SourceComments`, `SourceEnhancer`, `SourceEnhancers`, `SourceEnhancerFunction`, `SourceEnhancerObject`, `SyncSourceEnhancerObject`, `LoadFileOptions`, `LoadVariantOptions`, `LoadFallbackCodeOptions`, `CodeIdentityProps`, `CodeContentProps`, `CodeLoadingProps`, `CodeFunctionProps`, `CodeRenderingProps`, `CodeClientRenderingProps`, `CodeHighlighterBaseProps`, `CodeHighlighterClientProps`, `CodeHighlighterProps`
+- `CodeHighlighter`: `useCodeFallback`, `UseCodeFallbackResult`, `useContentFrame`, `UseContentFrameResult`, `mergeComments`, `CodeHighlighter`
+- `CodeHighlighterTypes`: `Components`, `Transforms`, `ExternalImportItem`, `Externals`, `HastRoot`, `VariantSource`, `VariantExtraFiles`, `VariantCode`, `Code`, `CollapseMap`, `ControlledVariantExtraFiles`, `ControlledVariantCode`, `ControlledCode`, `ContentProps`, `ContentFrameProps`, `Fallbacks`, `ContentLoadingFile`, `ContentLoadingVariant`, `BaseContentLoadingProps`, `ContentLoadingProps`, `LoadCodeMeta`, `LoadVariantMeta`, `LoadSource`, `TransformSource`, `ParseSource`, `SourceTransformer`, `SourceTransformers`, `SourceComments`, `SourceEnhancer`, `SourceEnhancers`, `SourceEnhancerFunction`, `SourceEnhancerObject`, `SyncSourceEnhancerObject`, `LoadFileOptions`, `LoadVariantOptions`, `LoadFallbackCodeOptions`, `CodeIdentityProps`, `CodeContentProps`, `CodeLoadingProps`, `CodeFunctionProps`, `CodeRenderingProps`, `CodeClientRenderingProps`, `CodeHighlighterBaseProps`, `CodeHighlighterClientProps`, `CodeHighlighterProps`

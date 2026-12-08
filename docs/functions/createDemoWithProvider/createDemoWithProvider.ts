@@ -6,6 +6,7 @@ import {
 } from '@fairgarden/docs/abstractCreateDemo';
 
 import { CollapsibleDemoContent as DemoContent } from '../../app/lib/hooks/use-code-window/demos/CollapsibleDemoContent';
+import { CollapsibleDemoFrame as DemoContentFrame } from '../../app/lib/hooks/use-code-window/demos/CollapsibleDemoFrame';
 import { DemoTitle } from '../../app/lib/components/code-highlighter/demos/DemoTitle';
 import { DemoDataCodeProvider } from '../../demo-data/code-provider';
 
@@ -19,6 +20,7 @@ const demoGlobalData = [DemoDataCodeProvider];
  */
 export const createDemoWithProvider = createDemoFactory({
   DemoContent,
+  DemoContentFrame,
   DemoTitle,
   demoGlobalData,
 });
@@ -32,6 +34,7 @@ export const createDemoWithProvider = createDemoFactory({
  */
 export const createDemoWithProviderWithVariants = createDemoWithVariantsFactory({
   DemoContent,
+  DemoContentFrame,
   DemoTitle,
   demoGlobalData,
 });

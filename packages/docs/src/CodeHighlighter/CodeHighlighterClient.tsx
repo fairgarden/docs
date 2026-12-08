@@ -15,9 +15,8 @@ import type { CodeHighlighterContextType, PreParsedCacheEntry } from './CodeHigh
 import { maybeCodeInitialData } from '../pipeline/loadIsomorphicCodeVariant/maybeCodeInitialData';
 import { hasAllVariants } from '../pipeline/loadIsomorphicCodeVariant/hasAllCodeVariants';
 import { CodeHighlighterFallbackContext } from './CodeHighlighterFallbackContext';
-import { PreviewPortalsContext } from './PreviewPortalsContext';
-import { usePreviewHost } from './usePreviewHost';
-import { toPreviewSlots } from './toPreviewSlots';
+import { ContentFrameContext } from './ContentFrameContext';
+import { bridgeLiveComponents } from './bridgeLiveComponents';
 import { useControlledCode } from '../CodeControllerContext';
 import type { Selection } from '../CodeControllerContext';
 import {
@@ -73,19 +72,6 @@ const TRANSFORM_PIPELINE_TIMEOUT_MS = 10_000;
 // so the content component is an unused placeholder.
 function NoopChunkContent(): null {
   return null;
-}
-
-/**
- * Inject a build-time `fallback` into a bridged live-preview node. The controller's
- * components are erased to `ReactNode` across the context, so the type argument on
- * `isValidElement` re-narrows the node to one that accepts `fallback` — no cast. A
- * non-element node (nothing to clone) is returned untouched.
- */
-function injectFallback(node: React.ReactNode, fallback: React.ReactNode): React.ReactNode {
-  if (!React.isValidElement<{ fallback?: React.ReactNode }>(node)) {
-    return node;
-  }
-  return React.cloneElement(node, { fallback });
 }
 
 function useInitialData({
@@ -1625,53 +1611,16 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
     ],
   );
 
-  // Keep the build-time render for any variant the controller hasn't produced a live
-  // preview for yet — an in-flight build, a build error, or a variant with no live build
-  // at all — by merging PER VARIANT (live entries override the build-time ones; the rest
-  // stay visible). A whole-object swap (`controlled?.components || props.components`) would
-  // drop the build-time render for ALL variants the instant ANY one went live, flashing
-  // empty previews; the merge keeps "no live entry ⇒ show the build-time render".
-  //
-  // Each live entry is the lazy `DemoRunner`. Render it under a `Suspense` whose fallback is
-  // that variant's build-time render (shown while the chunk resolves), AND inject the same
-  // build-time render as the runner's `fallback` prop — so a live preview that throws on its
-  // FIRST render, before any successful one (e.g. a render-error first edit, where the
-  // baseline never got to paint), shows the original instead of blanking.
-  const bridgedComponents = React.useMemo(() => {
-    const live = controlled?.components;
-    if (!live) {
-      return props.components;
-    }
-    const merged: Record<string, React.ReactNode> = { ...(props.components || {}) };
-    for (const variant of Object.keys(live)) {
-      const buildTime = props.components?.[variant];
-      const liveNode = injectFallback(live[variant], buildTime);
-      merged[variant] = React.createElement(
-        React.Suspense,
-        { key: variant, fallback: buildTime ?? null },
-        liveNode,
-      );
-    }
-    return merged;
-  }, [controlled?.components, props.components]);
-
-  // Each variant's component renders here, through a portal into the slot the
-  // fallback or the content shows it in, so it stays mounted across the swap
-  // (see `PreviewSlot`). The content gets the slots in place of the components.
-  // Without a fallback that can show there is no swap: the slots then render the
-  // components in place, so they hydrate with the page.
-  const { portals, previews } = usePreviewHost(bridgedComponents);
-  const previewPortals = props.fallback && !props.skipFallback ? portals : undefined;
-  // What the highlighter's contexts hold above it: the components get, through these
-  // and the swap's own, what a slot on the shown side of the swap would get.
-  const outerCoordinatedFallback = React.useContext(CoordinatedFallbackContext);
-  const outerFallback = React.useContext(CodeHighlighterFallbackContext);
-  const outerContext = React.useContext(CodeHighlighterContext);
-  const outerContent = React.useContext(CoordinatedContentContext);
-  const slottedComponents = React.useMemo(
-    () => toPreviewSlots(bridgedComponents),
-    [bridgedComponents],
+  // The build-time components, with the controller's live previews over them.
+  const bridgedComponents = React.useMemo(
+    () => bridgeLiveComponents(props.components, controlled?.components),
+    [controlled?.components, props.components],
   );
+
+  // With a `ContentFrame` around the highlighter, the frame renders the component: the
+  // content gets none, and tells the frame which variant it shows (see `useDemo`).
+  const contentFrame = React.useContext(ContentFrameContext);
+  const setPreviewVariant = props.framed ? contentFrame?.setVariant : undefined;
 
   const context: CodeHighlighterContextType = React.useMemo(
     () => ({
@@ -1679,7 +1628,8 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
       setCode: controlled?.setCode,
       selection: controlled?.selection || selection,
       setSelection: controlled?.setSelection || setSelection,
-      components: slottedComponents,
+      components: props.framed ? undefined : bridgedComponents,
+      setPreviewVariant,
       errors: controlled?.errors,
       // Only suppress when an external CodeController owns the code; static
       // `props.code` still needs the locally-computed list.
@@ -1702,7 +1652,9 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
       selection,
       controlled?.selection,
       controlled?.setSelection,
-      slottedComponents,
+      bridgedComponents,
+      props.framed,
+      setPreviewVariant,
       controlled?.errors,
       controlled?.code,
       availableTransforms,
@@ -1758,34 +1710,5 @@ export function CodeHighlighterClient(props: CodeHighlighterClientProps) {
 
   // Show the fallback OR the content (swap on data-readiness). The content loads
   // its own chunk after the swap, covered by the fallback it inherits via context.
-  // The components render beside it, through portals, so the swap leaves them be.
-  return (
-    <React.Fragment>
-      <PreviewPortalsContext.Provider value={previewPortals}>
-        {showFallback ? fallbackNode : contentNode}
-      </PreviewPortalsContext.Provider>
-      {/*
-        The components, under the contexts the shown side of the swap provides, so a
-        highlighter nested in one still waits for an outer, still-loading fallback; with
-        no slot registry, so a slot inside one never registers here.
-      */}
-      <PreviewPortalsContext.Provider value={undefined}>
-        <CoordinatedFallbackContext.Provider
-          value={showFallback ? coordinatedFallbackContext : outerCoordinatedFallback}
-        >
-          <CodeHighlighterFallbackContext.Provider
-            value={showFallback ? fallbackContext : outerFallback}
-          >
-            <CodeHighlighterContext.Provider value={showFallback ? outerContext : context}>
-              <CoordinatedContentContext.Provider
-                value={showFallback ? outerContent : contentContext}
-              >
-                {previews}
-              </CoordinatedContentContext.Provider>
-            </CodeHighlighterContext.Provider>
-          </CodeHighlighterFallbackContext.Provider>
-        </CoordinatedFallbackContext.Provider>
-      </PreviewPortalsContext.Provider>
-    </React.Fragment>
-  );
+  return showFallback ? fallbackNode : contentNode;
 }

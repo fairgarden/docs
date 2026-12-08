@@ -23,7 +23,7 @@ Always reference these instructions first and fallback to search or bash command
 - **Type checking**: `pnpm typescript` -- takes 10-15 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes. It only covers `packages/docs`; the docs site is type checked by `pnpm docs:build`.
 - **Linting**: `pnpm eslint` -- takes 5-10 seconds. **NEVER CANCEL**. Set timeout to 30+ minutes.
 - **Formatting**: `pnpm prettier` -- always run before pushing code. Use `pnpm prettier:check` to check the whole tree without writing.
-- **Run tests**: `pnpm test --run` takes 25-40 seconds for ~5200 tests. **NEVER CANCEL**. Set timeout to 30+ minutes.
+- **Run tests**: `pnpm test --run` takes 25-40 seconds for ~4850 tests. **NEVER CANCEL**. Set timeout to 30+ minutes.
 - **Run specific tests**: `pnpm test --run loadServerCodeSource` or `pnpm test --run integration.test.ts` for targeted testing
 - **Run browser tests**: `pnpm test:browser --run` -- requires podman or docker. Starts a containerized Playwright server and runs browser tests against it.
 - **Run browser tests in CI**: In a `mcr.microsoft.com/playwright` container image, run `pnpm test:browser:unconfined` directly — no container engine needed. Only use in a CI environment.
@@ -183,26 +183,18 @@ Nesting the markdown exposes a few pipeline limits:
   `useCodeWindow` demos (`Pre` accepts a `Content` and `ContentLoading` override), so focus
   collapsing is demoed from plain fences. Authored MDX fences keep 25 lines of padding around a
   focused region, so write `@focus-start @padding 1` to get a window that actually folds.
-- A demo's preview stays mounted when the code content replaces the loading fallback:
-  `CodeHighlighterClient` renders each variant's component through a portal into the
-  `PreviewSlot` the fallback or the content shows it in (`CodeHighlighter/PreviewSlot.tsx`,
-  `CodeHighlighter/usePreviewHost.tsx`, `CodeHighlighter/createPreviewRegistry.ts`). The
-  component's React parent is the highlighter, so a wrapper the demo's `Content` puts around
-  the slot doesn't reach it. The slot and its container are `<div>`s (`data-preview-slot`,
-  `data-preview`): a demo is block content, and a `span` around a `<div>` preview fails
-  link-check's HTML validation. A slot inside a `<p>` is invalid for the same reason.
-- The browser builds the client's copy of a preview's server HTML anew, and takes the preview
-  out of the document on its way to the content's slot. Both start its CSS animations over, so
-  `CodeHighlighter/carryAnimations.ts` puts them back where they were. jsdom has no
-  `getAnimations`, so this is tested in `*.browser.tsx` files. In jsdom tests `act` also runs
-  transitions to their end: to see what shows before a transition renders, make the update in
-  `flushSync` and look before `act` returns.
-- A click on a preview is safe once the page hydrates: on the server's HTML it mounts the
-  component at once and lands on the component. E2E tests that type into, drag or hover a
-  preview must still wait for the content first: the tabs stop being disabled, and an inline
-  copy button is relabeled from `Copy code` to `Copy <file> source`. Until the browser has
-  mounted the preview, it is the server's inert HTML, and the swap moves its DOM, which drops
-  focus and reloads iframes.
+- A demo's preview remounts, and loses its state, when the code content replaces the loading
+  fallback, unless a `ContentFrame` (`DemoContentFrame` in the factory) renders it: the frame
+  goes around the whole highlighter (`CodeHighlighter/ContentFrameProvider.tsx`), the loading
+  fallback and the content get no `component`, and `useDemo` tells the frame which variant is
+  on show. The collapsible demos (`CollapsibleDemoFrame.tsx`) use one. In a demo without a
+  frame, E2E tests that interact with a preview must wait for the content first: the tabs stop
+  being disabled, and an inline copy button is relabeled from `Copy code` to
+  `Copy <file> source`.
+- Don't try to keep that preview with a portal instead. React can't hydrate into a portal or
+  move a hydrated component, so the portal mounts a second copy over the server's HTML, and
+  what hydration gives for free (CSS animations that don't replay, clicks before the mount,
+  focus) has to be imitated by hand.
 - Keep the fixed waits in live-editing e2e tests (`demo-live/test.ts`, `live-garden/test.ts`).
   While the editing engine warms up, the browser accepts keystrokes the engine never hears,
   and no DOM state tells the two apart. Retrying the edit does not help either: retyping the

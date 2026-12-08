@@ -22,6 +22,12 @@ export interface CodeHighlighterContextType {
   setSelection?: React.Dispatch<React.SetStateAction<Selection>>;
   components?: Record<string, React.ReactNode>;
   /**
+   * Set when a `ContentFrame` renders the component in place of the content. The
+   * content then gets no `components`, and reports the variant it shows with this
+   * (`useDemo` does).
+   */
+  setPreviewVariant?: (variant: string) => void;
+  /**
    * Current runtime error message per variant key (or `null` when the variant
    * rendered cleanly), bridged from the controller context. Surfaced through
    * `useDemo().error`.

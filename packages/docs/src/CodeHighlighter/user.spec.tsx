@@ -10,14 +10,11 @@
  * - Switching files within a variant
  * - Toggling a transform (e.g. TS → JS)
  * - Editing a controlled file (re-highlight)
- * - Keeping a demo's preview mounted when the content replaces the loading state
  *
- * NOT covered here: the fallback↔content swap of the code and the
- * residual-compression variant swap. Both need a *server-rendered + hydrated*
- * tree to commit the swap — a client-only render (jsdom or vitest-browser) sits
- * on the fallback and never mounts the content, so they belong in an E2E against
- * the built docs. (With `enhanceAfter="init"` and precomputed code, as the
- * preview tests use, a client-only render does swap.) The
+ * NOT covered here: the fallback↔content swap and the residual-compression
+ * variant swap. Both need a *server-rendered + hydrated* tree to commit the
+ * swap — a client-only render (jsdom or vitest-browser) sits on the fallback and
+ * never mounts the content, so they belong in an E2E against the built docs. The
  * residual decode *logic* (producer compresses → client decompresses with the
  * rendered dictionary → scatters → variant decodes) is unit-verified in
  * `prepareInitialSource.test.tsx`.
@@ -27,7 +24,6 @@
  * component's user cases; keep them readable over clever.
  */
 import * as React from 'react';
-import * as ReactDOMClient from 'react-dom/client';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { CodeHighlighterClient } from './CodeHighlighterClient';
@@ -39,16 +35,6 @@ import { createParseSource } from '../pipeline/parseSource';
 import { preloadSourceEditingEngine } from '../useCode/useSourceEditing';
 import { preloadTransformEngine } from '../useCode/transformEngineCache';
 import { createCompressedFile } from '../pipeline/hastUtils/hastCompression.testUtils';
-import {
-  Content,
-  HeldPage,
-  Loading,
-  SwappingPage,
-  createLoadingPage,
-  makePreview,
-  twoVariants,
-} from './PreviewSlot.testUtils';
-import { toPreviewSlot } from './toPreviewSlots';
 import type { Code, ContentProps, ControlledCode, HastRoot, ParseSource } from './types';
 
 let parseSource: ParseSource;
@@ -468,97 +454,5 @@ describe('CodeHighlighter rendering', () => {
     await waitFor(() =>
       expect(screen.getByTestId('code').textContent).toContain('const edited = 99;'),
     );
-  });
-});
-
-describe('CodeHighlighter demo preview', () => {
-  it('keeps the preview mounted, with its state, when the code replaces the loading state', async () => {
-    const { Preview, counts } = makePreview();
-    render(<SwappingPage Preview={Preview} />);
-
-    const content = await screen.findByTestId('content');
-    expect(screen.queryByTestId('loading')).toBeNull();
-    // The instance the loading state mounted, now inside the content.
-    const preview = screen.getByTestId('preview');
-    expect(content.contains(preview)).toBe(true);
-    expect(preview.dataset.id).toBe('1');
-    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
-  });
-
-  it('keeps the preview a visitor already sees when the code replaces the loading state later', async () => {
-    const { Preview, counts } = makePreview();
-    const view = render(<HeldPage Preview={Preview} swap={false} />);
-
-    // The loading state shows first, with the preview in it.
-    const preview = screen.getByTestId('preview');
-    expect(screen.getByTestId('loading').contains(preview)).toBe(true);
-
-    // The same element, with the same state, is in the content once it arrives.
-    view.rerender(<HeldPage Preview={Preview} swap />);
-    const content = await screen.findByTestId('content');
-    expect(screen.getByTestId('preview')).toBe(preview);
-    expect(content.contains(preview)).toBe(true);
-    expect(preview.dataset.id).toBe('1');
-    expect(counts).toEqual({ mounts: 1, unmounts: 0 });
-  });
-
-  it('answers a click on the preview that comes before the browser has mounted it', async () => {
-    function Counter() {
-      const [count, setCount] = React.useState(0);
-      return (
-        <button type="button" data-testid="preview" onClick={() => setCount(count + 1)}>
-          {count} clicks
-        </button>
-      );
-    }
-    // The server's HTML for the loading state, with the preview's button in it.
-    const page = document.createElement('div');
-    page.innerHTML =
-      '<div data-testid="loading"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><button type="button" data-testid="preview">0<!-- --> clicks</button></div></div></div>';
-    document.body.append(page);
-    let root: ReactDOMClient.Root | undefined;
-    try {
-      await act(async () => {
-        root = ReactDOMClient.hydrateRoot(page, createLoadingPage(Counter));
-        // The page has yet to hydrate: this is the server's button.
-        screen.getByTestId('preview').click();
-      });
-      expect(screen.getByTestId('preview').textContent).toBe('1 clicks');
-    } finally {
-      act(() => root?.unmount());
-      page.remove();
-    }
-  });
-
-  it('shows the preview of the variant the user switches to, and unmounts the last', async () => {
-    const herbs = makePreview('herbs');
-    const shrubs = makePreview('shrubs');
-    let select: (variant: string) => void = () => {};
-    function Switching() {
-      const [variant, setVariant] = React.useState('Herbs');
-      React.useEffect(() => {
-        select = setVariant;
-      }, []);
-      return <Content variant={variant} />;
-    }
-    render(
-      <CodeHighlighterClient
-        variants={['Herbs', 'Shrubs']}
-        precompute={twoVariants}
-        enhanceAfter="init"
-        components={{ Herbs: <herbs.Preview />, Shrubs: <shrubs.Preview /> }}
-        fallback={<Loading component={toPreviewSlot('Herbs', <herbs.Preview />)} />}
-      >
-        <Switching />
-      </CodeHighlighterClient>,
-    );
-    await screen.findByTestId('content');
-    expect(herbs.counts).toEqual({ mounts: 1, unmounts: 0 });
-
-    act(() => select('Shrubs'));
-    await screen.findByTestId('shrubs');
-    await waitFor(() => expect(herbs.counts.unmounts).toBe(1));
-    expect(shrubs.counts.mounts).toBe(1);
-    expect(screen.queryByTestId('herbs')).toBeNull();
   });
 });

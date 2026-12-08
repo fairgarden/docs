@@ -11,9 +11,9 @@ import { CodeSource } from '../../../components/code-highlighter/demos/CodeSourc
 import styles from './CollapsibleDemoContent.module.css';
 
 /**
- * Pre-hydration fallback for {@link CollapsibleDemoContent}. Renders the live
- * demo immediately and mirrors the collapsed code window (tabs, loading actions
- * menu, truncated code, Expand toggle) using the same CSS, so the code sits at
+ * Pre-hydration fallback for {@link CollapsibleDemoContent}, below the live demo in
+ * {@link CollapsibleDemoFrame}. Mirrors the collapsed code window (tabs, loading
+ * actions menu, truncated code, Expand toggle) using the same CSS, so the code sits at
  * its final position before highlighting swaps in.
  */
 export function CollapsibleDemoContentLoading(props: ContentLoadingProps<object>) {
@@ -43,7 +43,7 @@ export function CollapsibleDemoContentLoading(props: ContentLoadingProps<object>
   }, []);
 
   return (
-    <div>
+    <React.Fragment>
       {(props.fileNames ?? []).map((name) => (
         <span
           key={name}
@@ -51,26 +51,23 @@ export function CollapsibleDemoContentLoading(props: ContentLoadingProps<object>
           className={styles.fileRefs}
         />
       ))}
-      <div className={styles.container}>
-        <div className={`${styles.demoSection} demo-component`}>{props.component}</div>
-        <div className={styles.codeSection}>
-          <CodeBlockHeader menu={<CodeActionsMenu loading />}>
-            {tabs && tabs.length > 0 && (
-              <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
-            )}
-          </CodeBlockHeader>
-          <CodeSource className={styles.code}>
-            <pre className={styles.codeBlock}>{code}</pre>
-          </CodeSource>
-          {/* No-JS collapse toggle — the CSS `:checked` state drives the window. */}
-          <input type="checkbox" id={checkboxId} className={styles.checkbox} />
-          <label htmlFor={checkboxId} className={styles.toggle}>
-            <span className={styles.expandLabel}>Expand</span>
-            <span className={styles.collapseLabel}>Collapse</span>
-          </label>
-        </div>
+      <div className={styles.codeSection}>
+        <CodeBlockHeader menu={<CodeActionsMenu loading />}>
+          {tabs && tabs.length > 0 && (
+            <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
+          )}
+        </CodeBlockHeader>
+        <CodeSource className={styles.code}>
+          <pre className={styles.codeBlock}>{code}</pre>
+        </CodeSource>
+        {/* No-JS collapse toggle — the CSS `:checked` state drives the window. */}
+        <input type="checkbox" id={checkboxId} className={styles.checkbox} />
+        <label htmlFor={checkboxId} className={styles.toggle}>
+          <span className={styles.expandLabel}>Expand</span>
+          <span className={styles.collapseLabel}>Collapse</span>
+        </label>
       </div>
-    </div>
+    </React.Fragment>
   );
   // @focus-end
 }

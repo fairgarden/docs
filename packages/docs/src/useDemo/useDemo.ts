@@ -103,10 +103,20 @@ export function useDemo<T extends {} = {}>(contentProps: ContentProps<T>, opts?:
     return context?.components || contentProps.components || {};
   }, [context?.components, contentProps.components]);
 
+  // A `ContentFrame` renders the component in place of the content: tell it which
+  // variant is on show, before the paint, so the preview and the code change together.
+  const setPreviewVariant = context?.setPreviewVariant;
+  React.useLayoutEffect(() => {
+    setPreviewVariant?.(code.selectedVariant);
+  }, [setPreviewVariant, code.selectedVariant]);
+
   // Get the component for the current variant
   const component = React.useMemo(() => {
+    if (setPreviewVariant) {
+      return null;
+    }
     return effectiveComponents[code.selectedVariant] || null;
-  }, [effectiveComponents, code.selectedVariant]);
+  }, [setPreviewVariant, effectiveComponents, code.selectedVariant]);
 
   // Surface the selected variant's runtime error, reported by its preview
   // component (e.g. `DemoRunner`) and bridged through `CodeHighlighterContext`.

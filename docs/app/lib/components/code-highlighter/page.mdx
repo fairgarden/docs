@@ -209,54 +209,53 @@ also hoists the fallback up to the client, where its text is the DEFLATE diction
 used to decompress the `hastCompressed` source; a `ContentLoading` component that
 doesn't call it will throw. See the demo above for the full pattern.
 
-**The preview across the swap.** A demo's component stays mounted, with its React
-state, when the `Content` replaces the `ContentLoading`. Both get each variant's
-component in a slot (the `component` and `components` props of `ContentLoading`, and
-the `component` the content's `useDemo` returns): render it where the preview goes,
-and `CodeHighlighter` renders the component once, through a portal it moves into the
-slot on the page. On the server the slot renders the component inline, so the HTML
-carries it. A highlighter with no `ContentLoading`, or with `skipFallback`, never
-swaps: its slots render the component in place, and it hydrates with the page.
+### A Frame for the Preview
 
-The slot and the portal's container are `display: contents` `<div>`s, marked
-`data-preview-slot` and `data-preview`, around the component's own elements: they add
-no box. They are still elements, though. A selector such as `.surface > *` or
-`.surface > :first-child` now matches the slot, not the component's root: give the root
-a class of its own, or write `.surface > [data-preview-slot] > [data-preview] > *`. And
-as `<div>`s they belong where a `<div>` may go: render the component in block content,
-not inside a `<p>`, where the browser ends the paragraph at the slot.
+`ContentLoading` and `Content` are different components, so when the content replaces
+the loading state, React unmounts what the loading state rendered, the preview with it.
+The demo mounts again and loses its state, along with what its elements held: an
+animation plays twice, a map starts its workers over. A lazily loaded `Content` does it
+once more.
 
-What the slot changes, because the portal is the highlighter's, not the slot's:
+A `ContentFrame` keeps the preview out of that swap. It renders the preview once, as
+`component`, and gets the loading state and then the content as `children`:
 
-- Providers, error and Suspense boundaries, and React event handlers that the
-  `Content` or `ContentLoading` puts around the slot don't reach the component.
-  Wrap the component itself instead, or provide them above the highlighter.
-- The `component` is the slot, not the demo's element: `cloneElement` or a check on
-  its `type` sees the slot.
-- The browser mounts the component fresh once the page has hydrated, and the server's
-  HTML shows until it has. A click on that HTML mounts the component at once and lands
-  on the component, and the focus moves over with it. Anything else done to that HTML
-  (typed input, scroll, an iframe's page) starts over.
-- At the swap the component's DOM moves from one slot to the other, and leaves the
-  page for a moment on the way: React state survives, but focus, an iframe's page and
-  media playback don't.
-- CSS animations play once through both: the component's carry on from where the
-  server HTML's were, and again after the move, so an entrance animation doesn't repeat.
-  Animations that scripts drive, such as a canvas or the Web Animations API, start over
-  like the rest.
-- A component that mounts with its slot, on hydration or when the content shows another
-  variant, renders a pass after the slot: effects in the `Content` or `ContentLoading`
-  find the server's HTML in the slot, or nothing, not yet the component. Across the swap
-  the component is already mounted and in the new slot before those effects run.
-- Render a variant's component in one slot. With two, the first on the page gets it, and
-  the others keep the server's HTML, which nothing hydrates, or stay empty after a
-  client-side navigation. For a responsive layout, move the one slot with CSS rather than
-  rendering a hidden copy.
-- A slot that is hidden (an `<Activity mode="hidden">` or a Suspense boundary that
-  suspends again) keeps the component mounted until it shows again or is removed. A
-  Suspense fallback with no slot in it, such as a spinner around a lazily loaded
-  `Content`, does not: the component mounts again when the content arrives. The
-  `ContentLoading` a `LazyContent` inherits has the slot.
+```tsx
+'use client';
+import type { ContentFrameProps } from '@fairgarden/docs/CodeHighlighter/types';
+import { useContentFrame } from '@fairgarden/docs/CodeHighlighter';
+
+export function DemoContentFrame(props: ContentFrameProps<object>) {
+  // The runtime error of a live preview, when a controller reports one.
+  const { error } = useContentFrame();
+
+  return (
+    <div className="demo">
+      <div className="preview">
+        {error ? <p role="alert">{error}</p> : null}
+        {props.component}
+      </div>
+      {props.children}
+    </div>
+  );
+}
+```
+
+Pass it as `ContentFrame` to `CodeHighlighter`, or as `DemoContentFrame` to the demo
+factory, next to `DemoContentLoading` and `DemoContent`. With a frame:
+
+- The preview is in the server's HTML inside the frame and hydrates with the page. It
+  keeps its state, and its elements, when the content replaces the loading state, or
+  when the code streams in.
+- `ContentLoading` gets no `component` or `components`, and `useDemo` returns no
+  `component` in the `Content`: both render only the code.
+- The frame shows the variant the content selects, which `useDemo` reports, and the
+  live preview a controller has for it. A `Content` that selects variants without
+  `useDemo` leaves the frame on the initial variant.
+- The frame also gets the demo's `name`, `slug` and `url`, and your `contentProps`.
+
+Without a frame nothing changes: `ContentLoading` and `Content` each render the
+`component` they are given.
 
 ---
 

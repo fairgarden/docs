@@ -288,6 +288,17 @@ type BaseContentProps = CodeIdentityProps &
 
 export type ContentProps<T extends {}> = BaseContentProps & T;
 /**
+ * Props of a `ContentFrame`: the component that renders a demo's preview once, around
+ * the loading state and the content, with the `contentProps` they get too.
+ */
+export type ContentFrameProps<T extends {}> = CodeIdentityProps &
+  T & {
+    /** The preview of the variant on show: render it where the preview goes. */
+    component: React.ReactNode;
+    /** The loading state, then the content: render them where the code goes. */
+    children: React.ReactNode;
+  };
+/**
  * Record of `fileName → compact fallback` extracted from variants.
  * Used as the DEFLATE dictionary for `hastCompressed` decompression and
  * as the visual fallback before full highlighting loads.
@@ -739,6 +750,11 @@ export interface CodeClientRenderingProps {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
+  /**
+   * A `ContentFrame` around the highlighter renders the component, so neither the
+   * fallback nor the content gets it: the content only reports the variant it shows.
+   */
+  framed?: boolean;
 }
 
 /**
@@ -807,4 +823,12 @@ export interface CodeHighlighterClientProps
 export interface CodeHighlighterProps<T extends {}> extends CodeHighlighterBaseProps<T> {
   /** Component to show while code is being loaded or processed */
   ContentLoading?: React.ComponentType<ContentLoadingProps<T>>;
+  /**
+   * Component that renders the preview once, around the loading state and the content.
+   * It gets the preview as `component` and the two as `children`, and `ContentLoading`
+   * and `Content` get no `component` or `components` of their own. The preview is then
+   * outside what swaps: it hydrates with the page, and keeps its state and its DOM when
+   * the content replaces the loading state.
+   */
+  ContentFrame?: React.ComponentType<ContentFrameProps<T>>;
 }

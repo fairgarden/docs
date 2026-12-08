@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import type { Code, CodeHighlighterProps } from './types';
+import type { Code, CodeHighlighterProps, ContentFrameProps } from './types';
 import type { CompressedFallback } from './fallbackFormat';
 import { maybeCodeInitialData } from '../pipeline/loadIsomorphicCodeVariant/maybeCodeInitialData';
 import { getFileNameFromUrl, getLanguageFromExtension } from '../pipeline/loaderUtils';
@@ -8,6 +8,8 @@ import { buildCodeHighlighterChunkProps } from './buildCodeHighlighterChunkProps
 import { prepareInitialSource } from './prepareInitialSource';
 import { CodeHighlighterChunk } from './CodeHighlighterChunk';
 import type { CodeHighlighterChunkUserProps } from './CodeHighlighterChunk';
+import { ContentFramePreview, ContentFrameProvider } from './ContentFrameProvider';
+import { replaceUrlPrefix } from '../pipeline/loaderUtils/applyUrlPrefix';
 import * as Errors from './errors';
 
 const DEBUG = false; // Set to true for debugging purposes
@@ -24,8 +26,18 @@ const DEBUG = false; // Set to true for debugging purposes
  *
  * The heavy load/parse pipeline lives behind the dynamically-imported loaders, so it
  * never reaches the path that renders precomputed content.
+ *
+ * A `ContentFrame` goes around the chunk, with the preview in it: whatever the chunk
+ * then shows or swaps (a streamed fallback, the loading state, the content), the
+ * preview is outside it.
  */
-export function CodeHighlighter<T extends {}>(props: CodeHighlighterProps<T>): React.ReactElement {
+export function CodeHighlighter<T extends {}>(
+  allProps: CodeHighlighterProps<T>,
+): React.ReactElement {
+  // The frame is rendered here, not threaded through the chunk as the others are.
+  const { ContentFrame, ...props } = allProps;
+  const framed = Boolean(ContentFrame);
+
   // Validate mutually exclusive props
   if (props.children && (props.code || props.precompute)) {
     throw new Errors.ErrorCodeHighlighterServerInvalidProps();
@@ -92,6 +104,7 @@ export function CodeHighlighter<T extends {}>(props: CodeHighlighterProps<T>): R
       ...props,
       code: options.preloaded,
       ContentLoading,
+      framed,
       initialVariant: initialKey,
       fallback: options.fallback,
       residualFallbacks: options.residualFallbacks,
@@ -99,7 +112,7 @@ export function CodeHighlighter<T extends {}>(props: CodeHighlighterProps<T>): R
       // ride through `Content`/`contentProps` and are rebuilt by `createClientProps`.
     } as unknown as CodeHighlighterChunkUserProps;
 
-    return (
+    const chunk = (
       <CodeHighlighterChunk
         preloaded={options.preloaded}
         controlled={controlled}
@@ -114,6 +127,24 @@ export function CodeHighlighter<T extends {}>(props: CodeHighlighterProps<T>): R
         awaitServerLoad={!(isInitial && props.highlightAfter === 'stream')}
         userProps={userProps}
       />
+    );
+    if (!ContentFrame) {
+      return chunk;
+    }
+    const frameProps = {
+      ...props.contentProps,
+      name: props.name,
+      slug: props.slug,
+      // The hosted form of a local URL, as the content gets it.
+      url: props.urlPrefix && props.url ? replaceUrlPrefix(props.url, props.urlPrefix) : props.url,
+      component: <ContentFramePreview />,
+      children: chunk,
+      // The content generic can't be checked through the spread, as for the content's own props.
+    } as ContentFrameProps<T>;
+    return (
+      <ContentFrameProvider components={props.components} initialVariant={initialKey}>
+        <ContentFrame {...frameProps} />
+      </ContentFrameProvider>
     );
   };
 
@@ -170,6 +201,7 @@ export function CodeHighlighter<T extends {}>(props: CodeHighlighterProps<T>): R
     initialSource: initialData.initialSource,
     initialExtraFiles: initialData.initialExtraFiles,
     ContentLoading,
+    framed,
     // Compressing the residual fallbacks only shrinks the server→client payload. This
     // entry is isomorphic, so when it runs on the client (e.g. a Pages-Router app that
     // renders everything client-side) there is no wire — skip the compress and keep the
