@@ -188,9 +188,9 @@ Nesting the markdown exposes a few pipeline limits:
   `PreviewSlot` the fallback or the content shows it in (`CodeHighlighter/PreviewSlot.tsx`,
   `CodeHighlighter/usePreviewHost.tsx`, `CodeHighlighter/createPreviewRegistry.ts`). The
   component's React parent is the highlighter, so a wrapper the demo's `Content` puts around
-  the slot doesn't reach it. The slot and its container are custom elements (`fg-preview-slot`,
-  `fg-preview`): any `span` or `div` around arbitrary content fails link-check's HTML
-  validation somewhere, a `<div>` preview under a `span` or a `div` in a `<p>`.
+  the slot doesn't reach it. The slot and its container are `<div>`s (`data-preview-slot`,
+  `data-preview`): a demo is block content, and a `span` around a `<div>` preview fails
+  link-check's HTML validation. A slot inside a `<p>` is invalid for the same reason.
 - The browser builds the client's copy of a preview's server HTML anew, and takes the preview
   out of the document on its way to the content's slot. Both start its CSS animations over, so
   `CodeHighlighter/carryAnimations.ts` puts them back where they were. jsdom has no

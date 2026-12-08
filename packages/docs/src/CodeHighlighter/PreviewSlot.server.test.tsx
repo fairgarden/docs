@@ -12,7 +12,7 @@ describe('PreviewSlot on the server', () => {
     expect(
       ReactDOMServer.renderToString(createLoadingPage(makePreview().Preview)),
     ).toMatchInlineSnapshot(
-      `"<div data-testid="loading"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>"`,
+      `"<div data-testid="loading"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><span data-testid="preview" data-id="1">preview</span></div></div></div>"`,
     );
   });
 
@@ -20,7 +20,7 @@ describe('PreviewSlot on the server', () => {
     expect(
       ReactDOMServer.renderToString(createContentPage(makePreview().Preview)),
     ).toMatchInlineSnapshot(
-      `"<div data-testid="content"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>"`,
+      `"<div data-testid="content"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><span data-testid="preview" data-id="1">preview</span></div></div></div>"`,
     );
   });
 

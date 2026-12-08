@@ -37,7 +37,8 @@ function renderHost(components: Components) {
 
 /** A slot on the page, as a `PreviewSlot` leaves it, holding the given server HTML. */
 function addSlot(html = '') {
-  const slot = document.createElement('fg-preview-slot');
+  const slot = document.createElement('div');
+  slot.setAttribute('data-preview-slot', '');
   slot.innerHTML = html;
   document.body.append(slot);
   onTestFinished(() => slot.remove());
@@ -63,7 +64,7 @@ describe('usePreviewHost', () => {
 
     const slot = addSlot();
     act(() => portals.register('Herbs', slot));
-    expect(slot.querySelector('fg-preview > [data-testid="herbs"]')).not.toBeNull();
+    expect(slot.querySelector('[data-preview] > [data-testid="herbs"]')).not.toBeNull();
   });
 
   it('mounts a component at once in a slot with nothing to show in its place', () => {

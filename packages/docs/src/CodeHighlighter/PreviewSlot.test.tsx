@@ -25,9 +25,9 @@ import type { ContentLoadingProps } from './types';
 // The server's HTML for `createLoadingPage` and `createContentPage`, as
 // `PreviewSlot.server.test.tsx` shows it. Hydrating fails on a slot that no longer matches.
 const LOADING_SERVER_HTML =
-  '<div data-testid="loading"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>';
+  '<div data-testid="loading"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><span data-testid="preview" data-id="1">preview</span></div></div></div>';
 const CONTENT_SERVER_HTML =
-  '<div data-testid="content"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" data-id="1">preview</span></fg-preview></fg-preview-slot></div>';
+  '<div data-testid="content"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><span data-testid="preview" data-id="1">preview</span></div></div></div>';
 
 beforeAll(() => {
   // Lets `act` flush effects and updates.
@@ -47,7 +47,7 @@ async function hydratePage(html: string, page: React.ReactElement) {
       onRecoverableError: (error) => errors.push(error),
     });
   });
-  const slot = container.querySelector<HTMLElement>('fg-preview-slot');
+  const slot = container.querySelector<HTMLElement>('[data-preview-slot]');
   if (!slot) {
     throw new Error('No slot in the hydrated page');
   }
@@ -85,7 +85,7 @@ describe('PreviewSlot', () => {
       expect(page.errors).toEqual([]);
       // Only the portal's container is left in the slot, holding the client's component.
       expect(page.slot.childNodes).toHaveLength(1);
-      const previews = page.slot.querySelectorAll('fg-preview > [data-testid="preview"]');
+      const previews = page.slot.querySelectorAll('[data-preview] > [data-testid="preview"]');
       expect(previews).toHaveLength(1);
       expect(counts).toEqual({ mounts: 1, unmounts: 0 });
     } finally {

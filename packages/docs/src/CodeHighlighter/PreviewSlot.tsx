@@ -31,11 +31,11 @@ import { PreviewPortalsContext } from './PreviewPortalsContext';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
 
-// Custom elements: their content model is transparent, so around a component they leave
-// the HTML as valid as the component's own, whether it is a `<div>` or sits in a `<p>`.
-const SLOT_TAG = 'fg-preview-slot';
-/** The element the highlighter renders a component's portal into. */
-export const PREVIEW_CONTAINER_TAG = 'fg-preview';
+// Slot and container are `<div>`s: a demo is block content, so they go where it goes.
+// Inside a `<p>` the browser would end the paragraph at the slot.
+const SLOT_ATTRIBUTE = 'data-preview-slot';
+/** Marks the element the highlighter renders a component's portal into. */
+export const PREVIEW_ATTRIBUTE = 'data-preview';
 
 // The slot's own content is the server HTML or the portal's container, never React's.
 const NO_HTML = { __html: '' };
@@ -51,13 +51,13 @@ export interface PreviewSlotProps {
 /**
  * Where a variant's component renders. Inline on the server, so the HTML carries it, and
  * without a registry; otherwise an empty box the highlighter moves the component's
- * container into. Slot and container are `display: contents` custom elements: no box of
- * their own.
+ * container into. Slot and container are `display: contents` `<div>`s: no box of their
+ * own.
  */
 export function PreviewSlot(props: PreviewSlotProps) {
   const { variant, children } = props;
   const portals = React.useContext(PreviewPortalsContext);
-  const ref = React.useRef<HTMLElement>(null);
+  const ref = React.useRef<HTMLDivElement>(null);
 
   useIsoLayoutEffect(() => {
     const slot = ref.current;
@@ -71,16 +71,17 @@ export function PreviewSlot(props: PreviewSlotProps) {
   if (typeof window === 'undefined' || !portals) {
     // The same markup the client ends up with: the slot, then the container.
     return React.createElement(
-      SLOT_TAG,
-      { style: CONTENTS },
-      React.createElement(PREVIEW_CONTAINER_TAG, { style: CONTENTS }, children),
+      'div',
+      { [SLOT_ATTRIBUTE]: '', style: CONTENTS },
+      React.createElement('div', { [PREVIEW_ATTRIBUTE]: '', style: CONTENTS }, children),
     );
   }
   // Hydrating, this keeps the server's HTML for the component without hydrating it:
   // the component mounts once, in the portal, whose container goes in beside that HTML
   // and replaces it once the component has committed. The empty inner HTML keeps React
   // off the slot's content (the server HTML, then the portal's container).
-  return React.createElement(SLOT_TAG, {
+  return React.createElement('div', {
+    [SLOT_ATTRIBUTE]: '',
     ref,
     style: CONTENTS,
     dangerouslySetInnerHTML: NO_HTML,

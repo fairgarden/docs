@@ -29,7 +29,8 @@ function createRecordingRegistry() {
 
 /** A slot on the page, as a `PreviewSlot` leaves it, holding the given server HTML. */
 function addSlot(html = '') {
-  const slot = document.createElement('fg-preview-slot');
+  const slot = document.createElement('div');
+  slot.setAttribute('data-preview-slot', '');
   slot.innerHTML = html;
   document.body.append(slot);
   onTestFinished(() => slot.remove());
@@ -52,8 +53,8 @@ describe('createPreviewRegistry', () => {
     expect(shown).toHaveLength(1);
     expect(shown[0].variant).toBe('Herbs');
     expect(shown[0].slot).toBe(slot);
-    expect(shown[0].container.localName).toBe('fg-preview');
-    expect(Array.from(slot.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'B']);
+    expect(shown[0].container.hasAttribute('data-preview')).toBe(true);
+    expect(Array.from(slot.childNodes, (node) => node.nodeName)).toEqual(['DIV', 'B']);
   });
 
   it('clears the server HTML once the component is ready', () => {
@@ -91,7 +92,7 @@ describe('createPreviewRegistry', () => {
     const slot = addSlot();
     registry.register('Herbs', slot);
     const { container } = shown[0];
-    const inner = document.createElement('fg-preview-slot');
+    const inner = document.createElement('div');
     container.append(inner);
     registry.unregister('Herbs', slot);
     registry.register('Herbs', inner);
@@ -105,7 +106,7 @@ describe('createPreviewRegistry', () => {
     registry.register('Herbs', from);
     registry.unregister('Herbs', from);
     registry.register('Herbs', to);
-    expect(Array.from(to.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'B']);
+    expect(Array.from(to.childNodes, (node) => node.nodeName)).toEqual(['DIV', 'B']);
 
     registry.markReady('Herbs');
     expect(Array.from(to.childNodes)).toEqual([shown[0].container]);
@@ -118,7 +119,7 @@ describe('createPreviewRegistry', () => {
     registry.register('Herbs', from);
     registry.unregister('Herbs', from);
     registry.register('Herbs', to);
-    expect(Array.from(to.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'I']);
+    expect(Array.from(to.childNodes, (node) => node.nodeName)).toEqual(['DIV', 'I']);
   });
 
   it('shows a variant as covered only where the server HTML shows in its place', () => {
@@ -151,7 +152,7 @@ describe('createPreviewRegistry', () => {
 
     const next = addSlot('<b>server</b>');
     registry.register('Herbs', next);
-    expect(Array.from(next.childNodes, (node) => node.nodeName)).toEqual(['FG-PREVIEW', 'B']);
+    expect(Array.from(next.childNodes, (node) => node.nodeName)).toEqual(['DIV', 'B']);
     expect(shown.at(-1)?.covered).toBe(true);
   });
 

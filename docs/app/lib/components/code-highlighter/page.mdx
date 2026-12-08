@@ -218,12 +218,13 @@ slot on the page. On the server the slot renders the component inline, so the HT
 carries it. A highlighter with no `ContentLoading`, or with `skipFallback`, never
 swaps: its slots render the component in place, and it hydrates with the page.
 
-The slot and the portal's container are `display: contents` custom elements,
-`<fg-preview-slot>` and `<fg-preview>`, around the component's own elements: they add
-no box, and leave the HTML as valid as the component's own. They are still elements,
-though. A selector such as `.surface > *` or `.surface > :first-child` now matches
-`<fg-preview-slot>`, not the component's root: give the root a class of its own, or
-write `.surface > fg-preview-slot > fg-preview > *`.
+The slot and the portal's container are `display: contents` `<div>`s, marked
+`data-preview-slot` and `data-preview`, around the component's own elements: they add
+no box. They are still elements, though. A selector such as `.surface > *` or
+`.surface > :first-child` now matches the slot, not the component's root: give the root
+a class of its own, or write `.surface > [data-preview-slot] > [data-preview] > *`. And
+as `<div>`s they belong where a `<div>` may go: render the component in block content,
+not inside a `<p>`, where the browser ends the paragraph at the slot.
 
 What the slot changes, because the portal is the highlighter's, not the slot's:
 

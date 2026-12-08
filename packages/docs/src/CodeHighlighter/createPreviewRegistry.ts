@@ -1,5 +1,5 @@
 import type { PreviewPortals } from './PreviewPortalsContext';
-import { PREVIEW_CONTAINER_TAG } from './PreviewSlot';
+import { PREVIEW_ATTRIBUTE } from './PreviewSlot';
 import { carryAnimations, findCounterpart, readAnimations } from './carryAnimations';
 import type { PlayedAnimations } from './carryAnimations';
 
@@ -67,7 +67,8 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
   function getContainer(variant: string) {
     let container = containers.get(variant);
     if (!container) {
-      container = document.createElement(PREVIEW_CONTAINER_TAG);
+      container = document.createElement('div');
+      container.setAttribute(PREVIEW_ATTRIBUTE, '');
       container.style.display = 'contents';
       containers.set(variant, container);
     }
@@ -141,7 +142,7 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       const container = getContainer(variant);
       // The reader has watched the server's copy animate: the client's carries on from it.
       const server = container.nextElementSibling;
-      if (server?.localName === PREVIEW_CONTAINER_TAG) {
+      if (server?.hasAttribute(PREVIEW_ATTRIBUTE)) {
         carryAnimations(container, readAnimations(server), (element) =>
           findCounterpart(element, container, server),
         );

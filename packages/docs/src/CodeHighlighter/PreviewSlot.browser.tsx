@@ -24,7 +24,7 @@ function Petal() {
 
 // The server's HTML for `createLoadingPage(Petal)`.
 const SERVER_HTML =
-  '<div data-testid="loading"><fg-preview-slot style="display:contents"><fg-preview style="display:contents"><span data-testid="preview" class="fg-test-entrance">petal</span></fg-preview></fg-preview-slot></div>';
+  '<div data-testid="loading"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><span data-testid="preview" class="fg-test-entrance">petal</span></div></div></div>';
 
 /** A page with the test's animation, holding `html`, and removed after the test. */
 function addPage(html = '') {
