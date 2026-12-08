@@ -13,6 +13,8 @@ export interface CreateClientPropsOptions<T extends {}> extends CodeHighlighterB
   code?: Code;
   fallback?: React.ReactNode;
   skipFallback?: boolean;
+  /** A `ContentFrame` around the highlighter renders the preview. */
+  framed?: boolean;
   processedGlobalsCode?: Array<Code>;
   residualFallbacks?: CompressedFallback;
 }
@@ -54,7 +56,6 @@ export function createClientProps<T extends {}>(
   const contentProps = {
     ...props.contentProps,
     code: code || precompute,
-    components: props.components,
     name: props.name,
     slug: props.slug,
     url,
@@ -77,8 +78,8 @@ export function createClientProps<T extends {}>(
     url,
     code,
     precompute,
-    components: props.components,
-    variants: props.variants,
+    // The components themselves are the frame's: the client only needs their names.
+    variants: props.variants ?? (props.components ? Object.keys(props.components) : undefined),
     variant: props.variant,
     fileName: props.fileName,
     initialVariant: props.initialVariant,
@@ -86,6 +87,7 @@ export function createClientProps<T extends {}>(
     highlightAfter: highlightAfter || 'idle',
     enhanceAfter: enhanceAfter || 'idle',
     skipFallback: props.skipFallback,
+    framed: props.framed,
     controlled: props.controlled,
     editActivation: props.editActivation,
     residualFallbacks: props.residualFallbacks,

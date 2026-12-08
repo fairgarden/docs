@@ -1,6 +1,8 @@
 # Use Demo
 
-The `useDemo` hook extends `useCode` functionality to provide a complete demo rendering solution that combines component previews with code display. It's specifically designed for creating interactive demonstrations where users can see both working React components and their source code.
+The `useDemo` hook extends `useCode` with what a demo's code needs on top: the demo's name and slug, the error of a live preview, and exports to StackBlitz and CodeSandbox. It's the hook for the `Content` of a demo, the component that renders the code below a working React component.
+
+The component itself is not `useDemo`'s to render. A demo's [`ContentFrame`](../../components/code-highlighter/page.mdx#a-frame-for-the-preview) renders the preview once, around the loading state and the content, so the preview keeps its state when the one replaces the other. The frame reads what it needs beside the preview, such as the variants, from `useContentFrame`.
 
 Like `useCode`, it implements the [Props Context Layering pattern](../../patterns/props-context-layering/page.mdx) for seamless server-client compatibility.
 
@@ -13,7 +15,7 @@ Built on top of the `useCode` hook, `useDemo` adds demo-specific functionality l
 ## Key Features
 
 - **Complete code management** via `useCode` integration with URL hash routing
-- **Component rendering** alongside code display
+- **Works under a `ContentFrame`**, which renders the component and follows the variant selected here
 - **Demo identification** with automatic name and slug generation from URLs
 - **Variant switching** for different implementation approaches
 - **Transform support** for language conversions (TypeScript to JavaScript)
@@ -28,14 +30,26 @@ export function DemoContent(props) {
   const demo = useDemo(props, { preClassName: styles.codeBlock });
 
   return (
+    <div className={styles.codeSection}>
+      <div className={styles.code}>{demo.selectedFile}</div>
+    </div>
+  );
+}
+```
+
+The preview goes in the demo's frame, which gets the content as its `children`:
+
+```tsx
+import type { ContentFrameProps } from '@fairgarden/docs/CodeHighlighter/types';
+
+export function DemoContentFrame(props: ContentFrameProps<{}>) {
+  return (
     <div className={styles.container}>
       {/* Component Preview Section */}
-      <div className={styles.demoSection}>{demo.component}</div>
+      <div className={styles.demoSection}>{props.component}</div>
 
-      {/* Code Section */}
-      <div className={styles.codeSection}>
-        <div className={styles.code}>{demo.selectedFile}</div>
-      </div>
+      {/* Code Section: the loading state, then `DemoContent` */}
+      {props.children}
     </div>
   );
 }
@@ -76,9 +90,6 @@ export function DemoContent(props) {
 
   return (
     <div className={styles.container}>
-      {/* Demo Preview */}
-      <div className={styles.demoSection}>{demo.component}</div>
-
       {/* Code Section */}
       <div className={styles.codeSection}>
         <div className={styles.header}>
@@ -166,9 +177,6 @@ export function DemoLiveContent(props) {
 
   return (
     <div className={styles.container}>
-      {/* Live Demo Preview */}
-      <div className={styles.demoSection}>{demo.component}</div>
-
       {/* Editable Code Section */}
       <div className={styles.codeSection}>
         <div className={styles.header}>
@@ -353,8 +361,6 @@ export function DemoContent(props: ContentProps<{}>) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.demoSection}>{demo.component}</div>
-
       <div className={styles.codeSection}>{demo.selectedFile}</div>
     </div>
   );
@@ -367,7 +373,7 @@ This content component is used with the demo factory pattern, not as a direct ch
 
 ```tsx
 // ✓ Correct - wire DemoContent into your factory once (see abstractCreateDemo)
-export const createDemo = createDemoFactory({ DemoContent });
+export const createDemo = createDemoFactory({ DemoContent, DemoContentFrame });
 
 // ...each demo's index.ts then uses the factory
 export const DemoButton = createDemo(import.meta.url, ButtonComponent);
@@ -391,7 +397,6 @@ export function DemoContent(props: ContentProps<{}>) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.demoSection}>{demo.component}</div>
       <div className={styles.codeSection}>{demo.selectedFile}</div>
     </div>
   );
@@ -406,8 +411,6 @@ export function DemoContent(props) {
 
   return (
     <div className={styles.container}>
-      {demo.component}
-
       {/* Only show file tabs if multiple files */}
       {demo.files.length > 1 ? (
         <Tabs
@@ -436,8 +439,6 @@ export function DemoContent(props) {
 
   return (
     <div className={styles.container}>
-      {demo.component}
-
       {hasTransforms && (
         <button onClick={() => demo.selectTransform(isJsSelected ? null : 'js')}>
           {isJsSelected ? 'Show TS' : 'Show JS'}
@@ -466,11 +467,7 @@ function DemoContent(props) {
   return (
     <div>
       <h2>{demo.name}</h2> {/* "Advanced Button" */}
-      <div data-demo-slug={demo.slug}>
-        {' '}
-        {/* "advanced-button" */}
-        {demo.component}
-      </div>
+      <p>{demo.slug}</p> {/* "advanced-button" */}
       {/* File navigation with automatic URL hash management */}
       {demo.files.map((file) => (
         <button
@@ -499,7 +496,6 @@ export function DemoContent(props) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.demoSection}>{demo.component}</div>
       <div className={styles.codeSection}>{demo.selectedFile}</div>
     </div>
   );
@@ -516,8 +512,6 @@ export function MultiFileDemoContent(props) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.demoSection}>{demo.component}</div>
-
       <div className={styles.codeSection}>
         {demo.files.length > 1 && (
           <div className={styles.fileNav}>
@@ -555,8 +549,6 @@ export function DemoWithLanguageToggle(props) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.demoSection}>{demo.component}</div>
-
       <div className={styles.codeSection}>
         {canToggleJs && (
           <div className={styles.languageToggle}>
@@ -575,32 +567,40 @@ export function DemoWithLanguageToggle(props) {
 
 ### Reset Focus After Interaction
 
-`useDemo` exposes a `focusRef` and a `resetFocus` callback for sending
-keyboard focus back into the demo — useful after the user interacts with
-toolbar controls (variant pickers, copy buttons, sandbox links, etc.) so a
-follow-up Tab keypress lands inside the rendered component instead of the
-next toolbar control.
+`useDemo` exposes a `resetFocus` callback for sending keyboard focus back
+into the demo — useful after the user interacts with toolbar controls (copy
+buttons, sandbox links, etc.) so a follow-up Tab keypress lands inside the
+rendered component instead of the next toolbar control.
 
-The typical pattern is to render an invisible focus-target button at the
-top of the preview area:
+The focus target is in the frame, with the preview. The typical pattern is
+an invisible button at the top of the preview area, with the `focusRef` from
+`useContentFrame`:
 
 ```tsx
-export function DemoContent(props) {
-  const demo = useDemo(props, { preClassName: styles.codeBlock });
+export function DemoContentFrame(props) {
+  const { focusRef } = useContentFrame();
 
   return (
     <div className={styles.container}>
       <div className={styles.demoSection}>
         {/* Invisible focus target — receives focus when `resetFocus` runs. */}
-        <button ref={demo.focusRef} tabIndex={-1} aria-hidden className={styles.focusTarget} />
-        {demo.component}
+        <button ref={focusRef} tabIndex={-1} aria-hidden className={styles.focusTarget} />
+        {props.component}
       </div>
+      {props.children}
+    </div>
+  );
+}
 
+export function DemoContent(props) {
+  const demo = useDemo(props, { preClassName: styles.codeBlock });
+
+  return (
+    <div className={styles.codeSection}>
       <div className={styles.toolbar}>
         <button onClick={demo.resetFocus}>Reset focus</button>
       </div>
-
-      <div className={styles.codeSection}>{demo.selectedFile}</div>
+      {demo.selectedFile}
     </div>
   );
 }
@@ -626,8 +626,6 @@ export function DemoContent(props) {
 
   return (
     <div className={styles.container}>
-      <div className={styles.demoSection}>{demo.component}</div>
-
       <div className={styles.toolbar}>
         <button onClick={demo.openStackBlitz}>Open in StackBlitz</button>
         <button onClick={demo.openCodeSandbox}>Open in CodeSandbox</button>
@@ -705,7 +703,7 @@ function openInStackBlitz(variant: VariantCode) {
 
 `useDemo` inherits error handling from `useCode` and adds demo-specific safeguards:
 
-- **Missing components**: `demo.component` is `null` when the selected variant has no component — render it conditionally
+- **Missing components**: `useContentFrame().hasComponent` is `false` when the selected variant has no component, and the frame's `component` then renders nothing
 - **Missing slugs**: `demo.slug` falls back to the kebab-cased `name` when not provided explicitly
 - **Component render errors**: Use React Error Boundaries to catch component-specific issues
 

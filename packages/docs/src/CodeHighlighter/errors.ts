@@ -142,6 +142,14 @@ export class ErrorCodeHighlighterServerMissingContentLoading extends ErrorCodeHi
   }
 }
 
+export class ErrorCodeHighlighterServerMissingContentFrame extends ErrorCodeHighlighterServerConfiguration {
+  constructor() {
+    super(
+      `Missing ContentFrame component - \`components\` are rendered by a ContentFrame, around the ContentLoading and the Content. Pass one as \`ContentFrame\` (\`DemoContentFrame\` in a demo factory).`,
+    );
+  }
+}
+
 export class ErrorCodeHighlighterServerInvalidClientMode extends ErrorCodeHighlighterServerValidation {
   constructor() {
     super(

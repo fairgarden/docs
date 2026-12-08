@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { describe, it, expect } from 'vitest';
 import type { Code, VariantCode, CodeHighlighterClientProps } from './types';
 import type { FallbackNode } from './fallbackFormat';
@@ -90,5 +91,36 @@ describe('createClientProps fallbackCritical', () => {
     const variant = result.precompute!.Main as VariantCode;
     expect(variant.fallback).toBe(PLAIN);
     expect(variant.fallbackCritical).toBeUndefined();
+  });
+});
+
+describe('createClientProps with components', () => {
+  const herbs = 'herbs';
+
+  it('gives the client the names of the components, and the content the code alone', () => {
+    const clientProps = createClientProps({
+      Content,
+      code: { Herbs: variantWith({}) },
+      components: { Herbs: herbs, Shrubs: herbs },
+      framed: true,
+    } as CreateClientPropsOptions<{}>);
+    expect(clientProps.framed).toBe(true);
+    expect(clientProps.variants).toEqual(['Herbs', 'Shrubs']);
+    expect('components' in clientProps).toBe(false);
+    expect(React.isValidElement<object>(clientProps.children)).toBe(true);
+    expect(
+      React.isValidElement<object>(clientProps.children) &&
+        'components' in clientProps.children.props,
+    ).toBe(false);
+  });
+
+  it('keeps the variants it is given over the names of the components', () => {
+    const clientProps = createClientProps({
+      Content,
+      code: { Herbs: variantWith({}) },
+      components: { Herbs: herbs, Shrubs: herbs },
+      variants: ['Shrubs'],
+    } as CreateClientPropsOptions<{}>);
+    expect(clientProps.variants).toEqual(['Shrubs']);
   });
 });

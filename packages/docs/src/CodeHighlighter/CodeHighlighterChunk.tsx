@@ -30,6 +30,8 @@ export interface CodeHighlighterChunkUserProps extends CodeHighlighterBaseProps<
   processedGlobalsCode?: Array<Code>;
   /** Skip rendering the loading fallback on the client swap. */
   skipFallback?: boolean;
+  /** A `ContentFrame` renders the component, around the chunk. */
+  framed?: boolean;
 }
 
 /** Props the chunk content/loaders receive (user props + resolved `data`/`loading`). */

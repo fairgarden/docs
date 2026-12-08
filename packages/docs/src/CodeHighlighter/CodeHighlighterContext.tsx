@@ -2,6 +2,7 @@
 import * as React from 'react';
 import type { Code, ControlledCode, Fallbacks, HastRoot } from './types';
 import type { Selection } from '../CodeControllerContext';
+import type { ContentFrameReport } from './contentFrameState';
 
 /**
  * One cached pre-parsed file. Stored per-fileName: each new write replaces
@@ -20,7 +21,14 @@ export interface CodeHighlighterContextType {
   setCode?: React.Dispatch<React.SetStateAction<ControlledCode | undefined>>;
   selection?: Selection;
   setSelection?: React.Dispatch<React.SetStateAction<Selection>>;
-  components?: Record<string, React.ReactNode>;
+  /**
+   * Set when a `ContentFrame` renders this highlighter's preview: the content reports
+   * to it the variants it has, the one it shows and how to select another (`useCode`
+   * does), and `null` once it unmounts.
+   */
+  reportToFrame?: (content: ContentFrameReport | null) => void;
+  /** The frame's focus target, for `useDemo().resetFocus`. */
+  frameFocusRef?: React.RefObject<HTMLButtonElement | null>;
   /**
    * Current runtime error message per variant key (or `null` when the variant
    * rendered cleanly), bridged from the controller context. Surfaced through

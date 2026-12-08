@@ -85,7 +85,7 @@ describe('CodeHighlighterClient swap (migrated onto useCoordinatedSwap)', () => 
         <CodeHighlighterClient
           variants={['Default']}
           precompute={readyCode}
-          fallback={<GoodLoading component={null} />}
+          fallback={<GoodLoading />}
         >
           <Content />
         </CodeHighlighterClient>
@@ -102,7 +102,7 @@ describe('CodeHighlighterClient swap (migrated onto useCoordinatedSwap)', () => 
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
       <Boundary>
-        <CodeHighlighterClient variants={['Default']} fallback={<BadLoading component={null} />}>
+        <CodeHighlighterClient variants={['Default']} fallback={<BadLoading />}>
           <Content />
         </CodeHighlighterClient>
       </Boundary>,
@@ -131,7 +131,7 @@ describe('CodeHighlighterClient swap (migrated onto useCoordinatedSwap)', () => 
         <CodeHighlighterClient
           variants={['Default']}
           precompute={readyCode}
-          fallback={<GoodLoading component={null} />}
+          fallback={<GoodLoading />}
         >
           <DynamicContent />
         </CodeHighlighterClient>
@@ -196,7 +196,7 @@ describe('CodeHighlighterClient lazy loader accessors (needsFallback path)', () 
           <CodeHighlighterClient
             variants={['Default']}
             url="file:///example/index.ts"
-            fallback={<GoodLoading component={null} />}
+            fallback={<GoodLoading />}
           >
             <Content />
           </CodeHighlighterClient>
@@ -217,7 +217,7 @@ describe('CodeHighlighterClient lazy loader accessors (needsFallback path)', () 
           <CodeHighlighterClient
             variants={['Default']}
             url="file:///example/index.ts"
-            fallback={<GoodLoading component={null} />}
+            fallback={<GoodLoading />}
           >
             <Content />
           </CodeHighlighterClient>
@@ -251,7 +251,7 @@ describe('CodeHighlighterClient fallbackCritical demand-load wiring', () => {
           variants={['Default']}
           url="file:///index.ts"
           highlightAfter="init"
-          fallback={<GoodLoading component={null} />}
+          fallback={<GoodLoading />}
         >
           <Content />
         </CodeHighlighterClient>

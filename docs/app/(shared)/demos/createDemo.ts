@@ -6,6 +6,7 @@ import {
 } from '@fairgarden/docs/abstractCreateDemo';
 
 import { CollapsibleDemoContentLazy as DemoContent } from '../../lib/hooks/use-code-window/demos/CollapsibleDemoContentLazy';
+import { CollapsibleDemoFrame as DemoContentFrame } from '../../lib/hooks/use-code-window/demos/CollapsibleDemoFrame';
 import { DemoTitle } from '../../lib/components/code-highlighter/demos/DemoTitle';
 import { DemoContentLoading } from './DemoContentLoading';
 
@@ -22,6 +23,7 @@ const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
 export const createDemo = createDemoFactory({
   DemoContentLoading,
   DemoContent,
+  DemoContentFrame,
   DemoTitle,
   fallbackUsesExtraFiles: true,
   projectDir,
@@ -38,6 +40,7 @@ export const createDemo = createDemoFactory({
 export const createDemoWithVariants = createDemoWithVariantsFactory({
   DemoContentLoading,
   DemoContent,
+  DemoContentFrame,
   DemoTitle,
   fallbackUsesExtraFiles: true,
   projectDir,

@@ -183,10 +183,21 @@ Nesting the markdown exposes a few pipeline limits:
   `useCodeWindow` demos (`Pre` accepts a `Content` and `ContentLoading` override), so focus
   collapsing is demoed from plain fences. Authored MDX fences keep 25 lines of padding around a
   focused region, so write `@focus-start @padding 1` to get a window that actually folds.
-- A demo's preview remounts, and loses its state, when the code content replaces the loading
-  fallback. E2E tests that interact with a preview must wait for the content first: the tabs
-  stop being disabled, and an inline copy button is relabeled from `Copy code` to
-  `Copy <file> source`.
+- A demo's preview is rendered by its `ContentFrame` (`DemoContentFrame` in the factory), and
+  by nothing else. The loading fallback and the content are different components, so a preview
+  rendered by them would remount, and lose its state, when the one replaces the other: their
+  props have no `component`, and `CodeHighlighter` throws for `components` without a frame.
+  The frame goes around the whole highlighter (`CodeHighlighter/ContentFrameProvider.tsx`),
+  `useCode` reports the variants and the selection to it, and `useContentFrame` gives them to
+  the frame component. This site's frames are `CollapsibleDemoFrame`, `DemoFrame`,
+  `DemoLiveFrame` and `DemoPerformanceFrame`.
+- Don't try to keep a preview across that swap with a portal instead. React can't hydrate into
+  a portal or move a hydrated component, so the portal mounts a second copy over the server's
+  HTML, and what hydration gives for free (CSS animations that don't replay, clicks before the
+  mount, focus) has to be imitated by hand.
+- E2E tests that use a block's code controls must wait for the content first: the tabs stop
+  being disabled, and an inline copy button is relabeled from `Copy code` to
+  `Copy <file> source`. A preview needs no such wait: it is live once the page hydrates.
 - Keep the fixed waits in live-editing e2e tests (`demo-live/test.ts`, `live-garden/test.ts`).
   While the editing engine warms up, the browser accepts keystrokes the engine never hears,
   and no DOM state tells the two apart. Retrying the edit does not help either: retyping the

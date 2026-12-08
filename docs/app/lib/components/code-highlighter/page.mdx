@@ -209,6 +209,79 @@ also hoists the fallback up to the client, where its text is the DEFLATE diction
 used to decompress the `hastCompressed` source; a `ContentLoading` component that
 doesn't call it will throw. See the demo above for the full pattern.
 
+### A Frame for the Preview
+
+A demo's preview is rendered by its `ContentFrame`, and by nothing else. The frame gets
+the preview as `component`, and the loading state and then the content as `children`:
+
+```tsx
+'use client';
+import type { ContentFrameProps } from '@fairgarden/docs/CodeHighlighter/types';
+import { useContentFrame } from '@fairgarden/docs/CodeHighlighter';
+
+export function DemoContentFrame(props: ContentFrameProps<object>) {
+  const { variants, selectedVariant, selectVariant, hasComponent, error } = useContentFrame();
+
+  return (
+    <div className="demo">
+      {variants.length > 1 ? (
+        <select
+          value={selectedVariant}
+          onChange={(event) => selectVariant?.(event.target.value)}
+          disabled={!selectVariant}
+        >
+          {variants.map((variant) => (
+            <option key={variant}>{variant}</option>
+          ))}
+        </select>
+      ) : null}
+      {hasComponent ? (
+        <div className="preview">
+          {error ? <p role="alert">{error}</p> : null}
+          {props.component}
+        </div>
+      ) : null}
+      {props.children}
+    </div>
+  );
+}
+```
+
+Pass it as `ContentFrame` to `CodeHighlighter`, or as `DemoContentFrame` to the demo
+factory, next to `DemoContentLoading` and `DemoContent`. It is required wherever there
+are `components`: `CodeHighlighter` throws without one, and the factory's types ask for
+it.
+
+The preview has a component of its own because `ContentLoading` and `Content` are
+different components. When the content replaces the loading state, React unmounts what
+the loading state rendered. A preview rendered by the two would mount again and lose its
+state, along with what its elements held: an animation would play twice, a map would
+start its workers over. So neither gets the preview: `ContentLoadingProps` and
+`ContentProps` have no `component`, and both render only the code. In the frame, the
+preview is in the server's HTML, hydrates with the page, and stays as it is through the
+swap, also when the code streams in.
+
+`useContentFrame` gives the frame what belongs beside the preview:
+
+- `variants`, `selectedVariant` and `selectVariant` are the content's, from `useCode`,
+  so a variant picker can sit with the preview. `selectVariant` is `undefined` while
+  nothing can select a variant: until the content has loaded, and under a `Content` that
+  uses neither `useCode` nor `useDemo`. Disable the control meanwhile. The preview shows
+  the selected variant at once, and the code once its swap is over, which takes the
+  content's `variantSwapDelay`.
+- `hasComponent` tells whether the selected variant has a preview. `props.component` is
+  an element either way, one that renders nothing for a variant without a component, so
+  test `hasComponent` to leave out what the frame puts around the preview. For a
+  highlighter with no `components` at all, `props.component` is `null`.
+- `error` is the runtime error of a live preview, which the content has as
+  `useDemo().error`.
+- `focusRef` goes on an element beside the preview, for `useDemo().resetFocus`.
+
+Destructure the result, as above, so the React Compiler lint rules don't take every
+property for the ref it also holds.
+
+The frame also gets the demo's `name`, `slug` and `url`, and your `contentProps`.
+
 ---
 
 import { DemoCodeHighlighterDemoFallbackAllFiles } from './demos/demo-fallback-all-files';
@@ -502,7 +575,7 @@ Use `CodeHighlighter` on the client with [`CodeProvider`](../code-provider/page.
 ## Related
 
 - **[useCode](../../hooks/use-code/page.mdx)**: Build the `Content` component — file navigation, transforms, copy, and source enhancers
-- **[useDemo](../../hooks/use-demo/page.mdx)**: Build demo `Content` components that pair the rendered component with its code
+- **[useDemo](../../hooks/use-demo/page.mdx)**: Build the `Content` of a demo: its code, below the preview its `ContentFrame` renders
 - **[CodeProvider](../code-provider/page.mdx)**: Client-side loading, highlighting, and the lazy-chunk runtime
 - **[CodeControllerContext](../code-controller-context/page.mdx)**: Controlled code state for editable blocks and live demos
 - **[abstractCreateDemo](../../factories/abstract-create-demo/page.mdx)**: Implement the `createDemo` factory for precomputed demos

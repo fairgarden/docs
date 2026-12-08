@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { Dialog } from '@base-ui/react/dialog';
-import type { useDemo } from '@fairgarden/docs/useDemo';
 import styles from './BenchViewer.module.css';
 
 const metricNames: Record<string, string | undefined> = {
@@ -24,14 +23,7 @@ const metricUnits: Record<string, string | undefined> = {
   'long-task': 'ms',
 };
 
-export function BenchViewer({
-  url,
-  demo,
-}: {
-  url: string | undefined;
-  demo: ReturnType<typeof useDemo>;
-}) {
-  const { name } = demo.userProps;
+export function BenchViewer({ url, name }: { url: string | undefined; name: string | undefined }) {
   const demoURL = new URL('demo/', url).toString().slice(0, -1); // resolve the demo route, drop trailing slash
   const lastAppIndex = demoURL ? demoURL.lastIndexOf('app/') : -1;
   const demoPath = lastAppIndex !== -1 ? demoURL!.substring(lastAppIndex + 3) : demoURL || '';

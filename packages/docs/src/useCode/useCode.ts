@@ -382,7 +382,6 @@ export function useCode<T extends {} = {}>(
       name: contentName,
       slug: contentSlug,
       code,
-      components,
       url: contentUrl,
       // `collapseToEmpty` / `initialExpanded` are render-time display flags, not
       // user-facing props — strip them (rest siblings) so they don't leak into
@@ -663,6 +662,16 @@ export function useCode<T extends {} = {}>(
     title: userProps.name,
     copyOpts,
   });
+
+  // A `ContentFrame` renders the preview of the selected variant, and may offer the
+  // variants beside it: tell it before the paint. The preview follows the selection at
+  // once, as the selector does, while the code waits out `variantSwapDelay`.
+  const reportToFrame = context?.reportToFrame;
+  const { variantKeys, selectedVariantKey, selectVariant } = variantSelection;
+  React.useLayoutEffect(() => {
+    reportToFrame?.({ variants: variantKeys, selectedVariant: selectedVariantKey, selectVariant });
+  }, [reportToFrame, variantKeys, selectedVariantKey, selectVariant]);
+  React.useLayoutEffect(() => () => reportToFrame?.(null), [reportToFrame]);
 
   // Editing can be toggled only where it's possible at all: a controller with `setCode`
   // is in scope and the block isn't hard-`disabled`. Otherwise `setEditable` is omitted,

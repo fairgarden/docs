@@ -9,6 +9,7 @@ import { createLoadServerCodeSource } from '@fairgarden/docs/pipeline/loadServer
 import { createParseSource } from '@fairgarden/docs/pipeline/parseSource';
 
 import { DemoContent } from '../DemoContent';
+import { DemoFrame as DemoContentFrame } from '../DemoFrame';
 
 const sourceParser = createParseSource();
 
@@ -21,6 +22,7 @@ const loadSource = createLoadServerCodeSource();
  * @param meta Additional meta for the demo.
  */
 export const createDemo = createDemoFactory({
+  DemoContentFrame,
   DemoContent,
   loadCodeMeta: loadServerCodeMeta,
   loadSource,
@@ -37,6 +39,7 @@ export const createDemo = createDemoFactory({
  * @param meta Additional meta for the demo.
  */
 export const createDemoWithVariants = createDemoWithVariantsFactory({
+  DemoContentFrame,
   DemoContent,
   loadCodeMeta: loadServerCodeMeta,
   loadSource,

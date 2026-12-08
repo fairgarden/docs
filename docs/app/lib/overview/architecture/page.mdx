@@ -304,7 +304,7 @@ All precomputable features use the same pattern:
 
 ```ts
 // 1. Define a factory in your app
-export const createDemo = createDemoFactory({ DemoContent });
+export const createDemo = createDemoFactory({ DemoContent, DemoContentFrame });
 
 // 2. Use the factory in index.ts files
 export const DemoCheckbox = createDemo(import.meta.url, Checkbox);

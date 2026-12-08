@@ -2,6 +2,8 @@
   margin: 10px 0;
   border: 1px solid #d0cdd7;
   border-radius: 8px;
+  /* The file anchors below sit at its top. */
+  position: relative;
 }
 
 .demoSection {
@@ -106,5 +108,9 @@
 .fileRefs {
   display: block;
   height: 0;
-  scroll-margin-top: 16px;
+  /* At the top of the frame, above the demo: the margin also covers the frame's own,
+     and its border. */
+  position: absolute;
+  top: 0;
+  scroll-margin-top: 27px;
 }

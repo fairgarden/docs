@@ -30,7 +30,7 @@ function DemoController({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Render demos inside the provider as usual — each [`useDemo`](../use-demo/page.mdx) block reads its live preview from `value.components` and its error from `value.errors` through the context. Nothing else needs wiring.
+Render demos inside the provider as usual — each demo's [`ContentFrame`](../../components/code-highlighter/page.mdx#a-frame-for-the-preview) renders its live preview from `value.components`, and reads its error from `value.errors` (`useContentFrame().error`, or `useDemo().error` in the content) through the context. Nothing else needs wiring.
 
 ## What it returns
 
@@ -116,7 +116,8 @@ import { TypesUseDemoController } from './types';
 ## Related
 
 - [`CodeControllerContext`](../../components/code-controller-context/page.mdx) — the controller context this hook's return value populates; use it directly for non-live (code-editor) controllers.
-- [`useDemo`](../use-demo/page.mdx) — reads a variant's live preview (`component`) and `error` from the controller, and renders the editable source.
+- [`useDemo`](../use-demo/page.mdx) — renders the editable source, and reads a variant's `error` from the controller.
+- [`ContentFrame`](../../components/code-highlighter/page.mdx#a-frame-for-the-preview) — renders a variant's live preview from the controller, as its `component`.
 - [`useCode`](../use-code/page.mdx) — the lower-level editing hook a code-only controller integrates with.
 
 export const metadata =

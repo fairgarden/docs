@@ -263,7 +263,7 @@ export type ControlledCode = { [key: string]: undefined | null | ControlledVaria
  * These props provide the necessary data for displaying code, previews, and metadata.
  */
 type BaseContentProps = CodeIdentityProps &
-  Pick<CodeContentProps, 'code' | 'components' | 'variantType'> & {
+  Pick<CodeContentProps, 'code' | 'variantType'> & {
     /**
      * Render-time "collapse to empty": collapse the code block to an empty window so
      * the whole block is hidden until the reader expands it. Runtime-only — it
@@ -287,6 +287,22 @@ type BaseContentProps = CodeIdentityProps &
   };
 
 export type ContentProps<T extends {}> = BaseContentProps & T;
+/**
+ * Props of a `ContentFrame`: the component that renders a demo's preview, around the
+ * loading state and the content, with the `contentProps` they get too. The preview is
+ * the frame's alone: `ContentLoading` and `Content` render the code.
+ */
+export type ContentFrameProps<T extends {}> = CodeIdentityProps &
+  T & {
+    /**
+     * The preview of the selected variant: render it where the preview goes. It is an
+     * element that renders nothing for a variant with no component (see `hasComponent`
+     * from `useContentFrame`), and `null` for a highlighter with no `components`.
+     */
+    component: React.ReactNode;
+    /** The loading state, then the content: render them where the code goes. */
+    children: React.ReactNode;
+  };
 /**
  * Record of `fileName → compact fallback` extracted from variants.
  * Used as the DEFLATE dictionary for `hastCompressed` decompression and
@@ -333,14 +349,11 @@ export type BaseContentLoadingProps = ContentLoadingVariant &
   };
 export type ContentLoadingProps<T extends {}> = BaseContentLoadingProps &
   T & {
-    component: React.ReactNode;
-    components?: Record<string, React.ReactNode>;
     initialFilename?: string;
     /**
      * Name of the variant currently selected for the fallback render — the
-     * same key passed to `codeToFallbackProps` and used to look up
-     * `component` / `components`. Consumers use this when labeling the main
-     * variant in the fallback UI or when generating per-file slugs.
+     * same key passed to `codeToFallbackProps`. Consumers use this when labeling
+     * the main variant in the fallback UI or when generating per-file slugs.
      */
     initialVariant?: string;
     /**
@@ -739,6 +752,11 @@ export interface CodeClientRenderingProps {
   fallback?: React.ReactNode;
   /** Skip showing fallback content entirely */
   skipFallback?: boolean;
+  /**
+   * A `ContentFrame` around the highlighter renders the preview: the content reports
+   * to it the variants it has and the one it shows.
+   */
+  framed?: boolean;
 }
 
 /**
@@ -778,7 +796,7 @@ export interface CodeHighlighterBaseProps<T extends {}>
 export interface CodeHighlighterClientProps
   extends
     CodeIdentityProps,
-    CodeContentProps,
+    Omit<CodeContentProps, 'components'>,
     Omit<CodeLoadingProps, 'children'>,
     CodeClientRenderingProps {
   /**
@@ -804,7 +822,31 @@ export interface CodeHighlighterClientProps
  * Supports both build-time precomputation and runtime code loading with extensive customization options.
  * Generic type T allows for custom props to be passed to Content and ContentLoading components.
  */
-export interface CodeHighlighterProps<T extends {}> extends CodeHighlighterBaseProps<T> {
+export type CodeHighlighterProps<T extends {}> = Omit<CodeHighlighterBaseProps<T>, 'components'> & {
   /** Component to show while code is being loaded or processed */
   ContentLoading?: React.ComponentType<ContentLoadingProps<T>>;
-}
+} & CodeHighlighterPreviewProps<T>;
+
+/**
+ * The preview of a demo, and the frame that renders it. `components` come with a
+ * `ContentFrame`, always: `ContentLoading` and `Content` are different components, so
+ * a preview rendered by them would mount again, and lose its state, when the one
+ * replaces the other.
+ */
+export type CodeHighlighterPreviewProps<T extends {}> =
+  | {
+      /** React components for live preview alongside code, one per variant */
+      components: Components;
+      /**
+       * Component that renders the preview, around the loading state and the content.
+       * It gets the preview as `component` and the two as `children`. The preview is
+       * then outside what swaps: it hydrates with the page, and keeps its state and
+       * its DOM when the content replaces the loading state.
+       */
+      ContentFrame: React.ComponentType<ContentFrameProps<T>>;
+    }
+  | {
+      components?: undefined;
+      /** A frame around a block of code alone gets `null` as its `component`. */
+      ContentFrame?: React.ComponentType<ContentFrameProps<T>>;
+    };

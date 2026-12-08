@@ -7,6 +7,7 @@ import {
 
 import { DemoContent } from './DemoContent';
 import { DemoTitle } from './DemoTitle';
+import { DemoFrame as DemoContentFrame } from './DemoFrame';
 
 const projectDir = process.env.SOURCE_CODE_ROOT_DIR;
 const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
@@ -18,6 +19,7 @@ const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
  * @param meta Additional meta for the demo.
  */
 export const createDemo = createDemoFactory({
+  DemoContentFrame,
   DemoContent,
   DemoTitle,
   projectDir,
@@ -32,6 +34,7 @@ export const createDemo = createDemoFactory({
  * @param meta Additional meta for the demo.
  */
 export const createDemoWithVariants = createDemoWithVariantsFactory({
+  DemoContentFrame,
   DemoContent,
   DemoTitle,
   projectDir,

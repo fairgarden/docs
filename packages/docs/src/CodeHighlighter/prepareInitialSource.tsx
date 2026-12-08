@@ -336,12 +336,6 @@ export function prepareInitialSource<T extends {}>(
     codeForClient = scatterResidualFallbacks(codeForClient, allFallbackHasts);
   }
 
-  // Get the component for the selected variant
-  const component = props.components?.[initialVariant];
-
-  // Only include components (plural) if we're also including extraVariants
-  const components = fallbackProps.extraVariants ? props.components : undefined;
-
   const contentProps = {
     ...props.contentProps,
     ...fallbackProps,
@@ -350,8 +344,6 @@ export function prepareInitialSource<T extends {}>(
     url,
     initialFilename,
     initialVariant,
-    component,
-    components,
     // Signals the ContentLoading that `source` is only the collapsed window,
     // so it can disable any expand control until the full content swaps in.
     // Off when the block starts expanded (the loading UI gets the full content).

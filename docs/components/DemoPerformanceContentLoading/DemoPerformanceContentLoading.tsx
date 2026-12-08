@@ -13,7 +13,6 @@ import {
 } from '../../app/lib/components/code-highlighter/demos/CodeBlockHeader';
 import { CodeSource } from '../../app/lib/components/code-highlighter/demos/CodeSource';
 import styles from '../../app/lib/components/code-highlighter/demos/DemoContent.module.css';
-import benchStyles from '../BenchViewer/BenchViewer.module.css';
 
 export function DemoPerformanceContentLoading(props: ContentLoadingProps<object>) {
   const { source } = useCodeFallback(props);
@@ -36,42 +35,28 @@ export function DemoPerformanceContentLoading(props: ContentLoadingProps<object>
   const showTabs = !!tabs && tabs.length > 1;
 
   return (
-    <div>
+    <React.Fragment>
       {(props.fileNames || []).map((name) => {
         const slug = generateFileSlug(mainSlug, name, 'Default');
         return <span key={slug} id={slug} className={styles.fileRefs} />;
       })}
-      <div className={styles.container}>
-        <div className={styles.demoSection}>
-          {/* Disabled stand-in for BenchViewer's "Start Benchmark" button so the
-              demo surface reserves its height and doesn't shift when the live
-              BenchViewer mounts. */}
-          <div className={`${styles.demoSurface} demo-component`}>
-            <div className={benchStyles.Root}>
-              <button className={benchStyles.Button} type="button" disabled>
-                Start Benchmark
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className={styles.codeSection}>
-          <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
-            {showTabs && (
-              <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
-            )}
-            {!showTabs && firstFileName && (
-              <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
-            )}
-          </CodeBlockHeader>
-          <CodeSource className={styles.code}>
-            <pre className={styles.codeBlock}>
-              {/* `data-filename` lets `transformHtmlCodeBlock` / crawlers read the
+      <div className={styles.codeSection}>
+        <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
+          {showTabs && (
+            <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
+          )}
+          {!showTabs && firstFileName && (
+            <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
+          )}
+        </CodeBlockHeader>
+        <CodeSource className={styles.code}>
+          <pre className={styles.codeBlock}>
+            {/* `data-filename` lets `transformHtmlCodeBlock` / crawlers read the
                   file name; the source is the code element's text content. */}
-              <code data-filename={firstFileName}>{source ? hastToJsx(source) : null}</code>
-            </pre>
-          </CodeSource>
-        </div>
+            <code data-filename={firstFileName}>{source ? hastToJsx(source) : null}</code>
+          </pre>
+        </CodeSource>
       </div>
-    </div>
+    </React.Fragment>
   );
 }

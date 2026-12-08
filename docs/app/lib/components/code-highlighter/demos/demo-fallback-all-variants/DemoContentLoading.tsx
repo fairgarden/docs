@@ -9,13 +9,8 @@ import { Tabs } from '@/components/Tabs';
 import { CodeActionsMenu } from '../CodeActionsMenu';
 import { CodeBlockHeader, CodeBlockHeaderLabel } from '../CodeBlockHeader';
 import { CodeSource } from '../CodeSource';
-import { DemoVariantBar } from '../DemoVariantBar';
 import styles from '../DemoContent.module.css';
 import loadingStyles from './DemoContentLoading.module.css';
-
-const variantNames: Record<string, string | undefined> = {
-  CssModules: 'CSS Modules',
-};
 
 /** Derive a `language-*` hint from a file name's extension (e.g. `.tsx` → `tsx`). */
 function languageForFile(fileName: string | undefined): string | undefined {
@@ -45,15 +40,6 @@ export function DemoContentLoading(props: ContentLoadingProps<object>) {
       })),
     [props.fileNames, mainSlug, mainVariant],
   );
-  const variants = React.useMemo(
-    () =>
-      Object.keys(props.components || {}).map((variant) => ({
-        value: variant,
-        label: variantNames[variant] || variant,
-      })),
-    [props.components],
-  );
-
   const onTabSelect = React.useCallback(() => {
     // No-op while loading.
   }, []);
@@ -63,7 +49,7 @@ export function DemoContentLoading(props: ContentLoadingProps<object>) {
   const { language } = props;
 
   return (
-    <div>
+    <React.Fragment>
       {(props.fileNames || []).map((name) => {
         const slug = generateFileSlug(mainSlug, name, mainVariant);
         return <span key={slug} id={slug} className={styles.fileRefs} />;
@@ -74,141 +60,135 @@ export function DemoContentLoading(props: ContentLoadingProps<object>) {
           return <span key={slug} id={slug} className={styles.fileRefs} />;
         }),
       )}
-      <div className={styles.container}>
-        <div className={styles.demoSection}>
-          <DemoVariantBar variants={variants} selectedVariant={variants[0]?.value} disabled />
-          <div className={`${styles.demoSurface} demo-component`}>{props.component}</div>
-        </div>
-        <div className={styles.codeSection}>
-          <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
-            {showTabs && (
-              <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
-            )}
-            {!showTabs && firstFileName && (
-              <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
-            )}
-          </CodeBlockHeader>
-          <section className={loadingStyles.variants}>
-            <figure className={loadingStyles.variant}>
-              <figcaption>{mainVariant} variant</figcaption>
-              <dl>
-                {source && (
-                  <React.Fragment>
+      <div className={styles.codeSection}>
+        <CodeBlockHeader menu={<CodeActionsMenu loading inline={!showTabs} />}>
+          {showTabs && (
+            <Tabs tabs={tabs} selectedTabId={firstFileName} onTabSelect={onTabSelect} disabled />
+          )}
+          {!showTabs && firstFileName && (
+            <CodeBlockHeaderLabel>{firstFileName}</CodeBlockHeaderLabel>
+          )}
+        </CodeBlockHeader>
+        <section className={loadingStyles.variants}>
+          <figure className={loadingStyles.variant}>
+            <figcaption>{mainVariant} variant</figcaption>
+            <dl>
+              {source && (
+                <React.Fragment>
+                  <dt>
+                    <code>{firstFileName}</code>
+                  </dt>
+                  <dd>
+                    <CodeSource>
+                      <pre className={styles.codeBlock}>
+                        <code
+                          className={language ? `language-${language}` : undefined}
+                          data-filename={firstFileName}
+                          data-collapsible={collapsible ? '' : undefined}
+                          data-total-lines={totalLines}
+                          data-focused-lines={focusedLines}
+                        >
+                          {hastToJsx(source)}
+                        </code>
+                      </pre>
+                    </CodeSource>
+                  </dd>
+                </React.Fragment>
+              )}
+              {Object.entries(extraSource || {}).map(([fileName, file]) => {
+                const fileLanguage = languageForFile(fileName);
+                return (
+                  <React.Fragment key={fileName}>
                     <dt>
-                      <code>{firstFileName}</code>
+                      <code>{fileName}</code>
                     </dt>
                     <dd>
                       <CodeSource>
                         <pre className={styles.codeBlock}>
                           <code
-                            className={language ? `language-${language}` : undefined}
-                            data-filename={firstFileName}
-                            data-collapsible={collapsible ? '' : undefined}
-                            data-total-lines={totalLines}
-                            data-focused-lines={focusedLines}
+                            className={fileLanguage ? `language-${fileLanguage}` : undefined}
+                            data-filename={fileName}
+                            data-collapsible={file.collapsible ? '' : undefined}
+                            data-total-lines={file.totalLines}
+                            data-focused-lines={file.focusedLines}
                           >
-                            {hastToJsx(source)}
+                            {hastToJsx(file.source)}
                           </code>
                         </pre>
                       </CodeSource>
                     </dd>
                   </React.Fragment>
-                )}
-                {Object.entries(extraSource || {}).map(([fileName, file]) => {
-                  const fileLanguage = languageForFile(fileName);
-                  return (
-                    <React.Fragment key={fileName}>
+                );
+              })}
+            </dl>
+          </figure>
+          {Object.keys(extraVariants || {}).map((variantName) => {
+            const variant = extraVariants?.[variantName];
+            if (!variant) {
+              return null;
+            }
+            const variantMainFile = variant.fileNames?.[0];
+            const variantLanguage = languageForFile(variantMainFile);
+            return (
+              <figure key={variantName} className={loadingStyles.variant}>
+                <figcaption>{variantName} variant</figcaption>
+                <dl>
+                  {variant.source && (
+                    <React.Fragment>
                       <dt>
-                        <code>{fileName}</code>
+                        <code>{variantMainFile}</code>
                       </dt>
                       <dd>
                         <CodeSource>
                           <pre className={styles.codeBlock}>
                             <code
-                              className={fileLanguage ? `language-${fileLanguage}` : undefined}
-                              data-filename={fileName}
-                              data-collapsible={file.collapsible ? '' : undefined}
-                              data-total-lines={file.totalLines}
-                              data-focused-lines={file.focusedLines}
+                              className={
+                                variantLanguage ? `language-${variantLanguage}` : undefined
+                              }
+                              data-filename={variantMainFile}
+                              data-collapsible={variant.collapsible ? '' : undefined}
+                              data-total-lines={variant.totalLines}
+                              data-focused-lines={variant.focusedLines}
                             >
-                              {hastToJsx(file.source)}
+                              {hastToJsx(variant.source)}
                             </code>
                           </pre>
                         </CodeSource>
                       </dd>
                     </React.Fragment>
-                  );
-                })}
-              </dl>
-            </figure>
-            {Object.keys(extraVariants || {}).map((variantName) => {
-              const variant = extraVariants?.[variantName];
-              if (!variant) {
-                return null;
-              }
-              const variantMainFile = variant.fileNames?.[0];
-              const variantLanguage = languageForFile(variantMainFile);
-              return (
-                <figure key={variantName} className={loadingStyles.variant}>
-                  <figcaption>{variantName} variant</figcaption>
-                  <dl>
-                    {variant.source && (
-                      <React.Fragment>
+                  )}
+                  {Object.entries(variant.extraSource || {}).map(([fileName, file]) => {
+                    const fileLanguage = languageForFile(fileName);
+                    return (
+                      <React.Fragment key={fileName}>
                         <dt>
-                          <code>{variantMainFile}</code>
+                          <code>{fileName}</code>
                         </dt>
                         <dd>
                           <CodeSource>
                             <pre className={styles.codeBlock}>
                               <code
-                                className={
-                                  variantLanguage ? `language-${variantLanguage}` : undefined
-                                }
-                                data-filename={variantMainFile}
-                                data-collapsible={variant.collapsible ? '' : undefined}
-                                data-total-lines={variant.totalLines}
-                                data-focused-lines={variant.focusedLines}
+                                className={fileLanguage ? `language-${fileLanguage}` : undefined}
+                                data-filename={fileName}
+                                data-collapsible={file.collapsible ? '' : undefined}
+                                data-total-lines={file.totalLines}
+                                data-focused-lines={file.focusedLines}
                               >
-                                {hastToJsx(variant.source)}
+                                {hastToJsx(file.source)}
                               </code>
                             </pre>
                           </CodeSource>
                         </dd>
                       </React.Fragment>
-                    )}
-                    {Object.entries(variant.extraSource || {}).map(([fileName, file]) => {
-                      const fileLanguage = languageForFile(fileName);
-                      return (
-                        <React.Fragment key={fileName}>
-                          <dt>
-                            <code>{fileName}</code>
-                          </dt>
-                          <dd>
-                            <CodeSource>
-                              <pre className={styles.codeBlock}>
-                                <code
-                                  className={fileLanguage ? `language-${fileLanguage}` : undefined}
-                                  data-filename={fileName}
-                                  data-collapsible={file.collapsible ? '' : undefined}
-                                  data-total-lines={file.totalLines}
-                                  data-focused-lines={file.focusedLines}
-                                >
-                                  {hastToJsx(file.source)}
-                                </code>
-                              </pre>
-                            </CodeSource>
-                          </dd>
-                        </React.Fragment>
-                      );
-                    })}
-                  </dl>
-                </figure>
-              );
-            })}
-          </section>
-        </div>
+                    );
+                  })}
+                </dl>
+              </figure>
+            );
+          })}
+        </section>
       </div>
-    </div>
+    </React.Fragment>
   );
   // @focus-end
 }

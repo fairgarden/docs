@@ -7,6 +7,7 @@ import {
 
 import { DemoContentLoading } from './DemoContentLoading';
 import { DemoContentLazy } from '../DemoContentLazy';
+import { DemoFrame as DemoContentFrame } from '../DemoFrame';
 
 const projectDir = process.env.SOURCE_CODE_ROOT_DIR;
 const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
@@ -18,6 +19,7 @@ const projectUrl = process.env.SOURCE_CODE_ROOT_URL;
  * @param meta Additional meta for the demo.
  */
 export const createDemo = createDemoFactory({
+  DemoContentFrame,
   DemoContentLoading,
   DemoContent: DemoContentLazy,
   fallbackUsesExtraFiles: true,
@@ -33,6 +35,7 @@ export const createDemo = createDemoFactory({
  * @param meta Additional meta for the demo.
  */
 export const createDemoWithVariants = createDemoWithVariantsFactory({
+  DemoContentFrame,
   DemoContentLoading,
   DemoContent: DemoContentLazy,
   fallbackUsesExtraFiles: true,

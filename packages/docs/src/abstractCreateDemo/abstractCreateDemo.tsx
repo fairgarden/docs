@@ -10,6 +10,7 @@ import type {
   Code,
   CodeHighlighterProps,
   Components,
+  ContentFrameProps,
   ContentLoadingProps,
   ContentProps,
   LoadCodeMeta,
@@ -90,6 +91,11 @@ type CreateDemoMeta = {
 type AbstractCreateDemoOptions<T extends {}> = {
   DemoContent: React.ComponentType<ContentProps<T>>;
   DemoContentLoading?: React.ComponentType<ContentLoadingProps<T>>;
+  /**
+   * Renders each demo's preview, around `DemoContentLoading` and `DemoContent`, which
+   * render the code (see `ContentFrame` on `CodeHighlighter`).
+   */
+  DemoContentFrame: React.ComponentType<ContentFrameProps<T>>;
   DemoTitle?: React.ComponentType<{ slug?: string; children?: string }>;
   controlled?: boolean;
   demoGlobalData?: DemoGlobalData[];
@@ -250,6 +256,7 @@ export function abstractCreateDemo<T extends {}>(
         initialDisabled={initialDisabled}
         Content={options.DemoContent}
         ContentLoading={options.DemoContentLoading}
+        ContentFrame={options.DemoContentFrame}
         loadCodeMeta={options.loadCodeMeta}
         loadVariantMeta={options.loadVariantMeta}
         loadSource={options.loadSource}

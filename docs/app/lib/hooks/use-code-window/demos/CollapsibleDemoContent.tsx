@@ -6,7 +6,6 @@ import { useDemo } from '@fairgarden/docs/useDemo';
 import { useCodeWindow } from '@fairgarden/docs/useCodeWindow';
 import { useScrollAnchor } from '@fairgarden/docs/useScrollAnchor';
 import { Tabs } from '@/components/Tabs';
-import { DemoError } from '@/components/DemoError';
 import { CodeActionsMenu } from '../../../components/code-highlighter/demos/CodeActionsMenu';
 import { CodeBlockHeader } from '../../../components/code-highlighter/demos/CodeBlockHeader';
 import { CodeSource } from '../../../components/code-highlighter/demos/CodeSource';
@@ -73,55 +72,49 @@ export function CollapsibleDemoContent(props: ContentProps<object>) {
   }, []);
 
   return (
-    <div>
+    <React.Fragment>
       {demo.allFilesSlugs.map(({ slug }) => (
         <span key={slug} id={slug} className={styles.fileRefs} />
       ))}
-      <div className={styles.container}>
-        <div className={`${styles.demoSection} demo-component`}>
-          <DemoError error={demo.error} />
-          {demo.component}
-        </div>
-        <div ref={setCodeContainerRef} className={styles.codeSection}>
-          <CodeBlockHeader
-            pending={demo.pendingTransform}
-            menu={
-              <CodeActionsMenu
-                onCopy={demo.copy}
-                onCopyMarkdown={demo.copyMarkdown}
-                fileUrl={demo.selectedFileUrl}
-                fileName={demo.selectedFileName}
-                fileSlug={demo.selectedFileSlug}
-                jsTransform={
-                  hasJsTransform ? { enabled: isJsSelected, onToggle: toggleJs } : undefined
-                }
-              />
-            }
-          >
-            <Tabs
-              tabs={tabs}
-              selectedTabId={demo.selectedFileName}
-              onTabSelect={demo.selectFileName}
+      <div ref={setCodeContainerRef} className={styles.codeSection}>
+        <CodeBlockHeader
+          pending={demo.pendingTransform}
+          menu={
+            <CodeActionsMenu
+              onCopy={demo.copy}
+              onCopyMarkdown={demo.copyMarkdown}
+              fileUrl={demo.selectedFileUrl}
+              fileName={demo.selectedFileName}
+              fileSlug={demo.selectedFileSlug}
+              jsTransform={
+                hasJsTransform ? { enabled: isJsSelected, onToggle: toggleJs } : undefined
+              }
             />
-          </CodeBlockHeader>
-          <CodeSource className={styles.code}>{demo.selectedFile}</CodeSource>
-          {/* Visually hidden checkbox provides no-JS toggle state via CSS :checked */}
-          <input
-            type="checkbox"
-            id={checkboxId}
-            className={styles.checkbox}
-            onFocus={blurPointerFocus}
-            onChange={(event) => {
-              anchorScroll(event.target.checked ? 'expand' : 'collapse');
-            }}
+          }
+        >
+          <Tabs
+            tabs={tabs}
+            selectedTabId={demo.selectedFileName}
+            onTabSelect={demo.selectFileName}
           />
-          <label ref={toggleRef} htmlFor={checkboxId} className={styles.toggle}>
-            <span className={styles.expandLabel}>Expand</span>
-            <span className={styles.collapseLabel}>Collapse</span>
-          </label>
-        </div>
+        </CodeBlockHeader>
+        <CodeSource className={styles.code}>{demo.selectedFile}</CodeSource>
+        {/* Visually hidden checkbox provides no-JS toggle state via CSS :checked */}
+        <input
+          type="checkbox"
+          id={checkboxId}
+          className={styles.checkbox}
+          onFocus={blurPointerFocus}
+          onChange={(event) => {
+            anchorScroll(event.target.checked ? 'expand' : 'collapse');
+          }}
+        />
+        <label ref={toggleRef} htmlFor={checkboxId} className={styles.toggle}>
+          <span className={styles.expandLabel}>Expand</span>
+          <span className={styles.collapseLabel}>Collapse</span>
+        </label>
       </div>
-    </div>
+    </React.Fragment>
   );
   // @focus-end
 }
