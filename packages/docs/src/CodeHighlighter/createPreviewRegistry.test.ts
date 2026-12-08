@@ -11,13 +11,22 @@ interface Shown {
   covered: boolean;
 }
 
-/** A registry that records what it asks its host to show and hide. */
-function createRecordingRegistry() {
+/**
+ * A registry that records what it asks its host to show and hide. Asked to show a
+ * component now, it calls `mountNow` with the component's container, as a host that
+ * renders the component there would.
+ */
+function createRecordingRegistry(
+  mountNow: (variant: string, container: HTMLElement) => void = () => {},
+) {
   const shown: Shown[] = [];
   const hidden: string[] = [];
   const registry = createPreviewRegistry({
     show: (variant, slot, container, covered) => {
       shown.push({ variant, slot, container, covered });
+    },
+    showNow: (variant, slot, container) => {
+      mountNow(variant, container);
     },
     hide: (variant) => {
       hidden.push(variant);
@@ -25,6 +34,18 @@ function createRecordingRegistry() {
   });
   onTestFinished(() => registry.dispose());
   return { registry, shown, hidden };
+}
+
+// The server's HTML for a component that is one button, in its container.
+const SERVER_BUTTON = '<div data-preview=""><p><button>server</button></p></div>';
+
+/** Renders the component's button into its container, counting the clicks on it. */
+function mountButton(container: HTMLElement) {
+  const clicks: MouseEvent[] = [];
+  container.innerHTML = '<p><button>client</button></p>';
+  const button = container.querySelector('button');
+  button?.addEventListener('click', (event) => clicks.push(event));
+  return { button, clicks };
 }
 
 /** A slot on the page, as a `PreviewSlot` leaves it, holding the given server HTML. */
@@ -154,6 +175,64 @@ describe('createPreviewRegistry', () => {
     registry.register('Herbs', next);
     expect(Array.from(next.childNodes, (node) => node.nodeName)).toEqual(['DIV', 'B']);
     expect(shown.at(-1)?.covered).toBe(true);
+  });
+
+  it('shows a covered component now for a click on the server HTML, and clicks the component there', () => {
+    let client: ReturnType<typeof mountButton> | undefined;
+    const { registry } = createRecordingRegistry((variant, container) => {
+      client = mountButton(container);
+      registry.markReady(variant);
+    });
+    const slot = addSlot(SERVER_BUTTON);
+    const serverButton = slot.querySelector('button');
+    registry.register('Herbs', slot);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+    serverButton?.dispatchEvent(click);
+    // The component's button got the click, as the reader made it, and the server's is gone.
+    expect(client?.clicks).toHaveLength(1);
+    expect(client?.clicks[0].ctrlKey).toBe(true);
+    expect(click.defaultPrevented).toBe(true);
+    expect(serverButton?.isConnected).toBe(false);
+  });
+
+  it('leaves a click to the server HTML while the component is still not ready', () => {
+    let asked = 0;
+    const { registry } = createRecordingRegistry(() => {
+      asked += 1;
+    });
+    const slot = addSlot(SERVER_BUTTON);
+    registry.register('Herbs', slot);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    slot.querySelector('button')?.dispatchEvent(click);
+    expect(asked).toBe(1);
+    expect(click.defaultPrevented).toBe(false);
+  });
+
+  it('leaves the clicks on a component that is ready to the component', () => {
+    let asked = 0;
+    const { registry, shown } = createRecordingRegistry(() => {
+      asked += 1;
+    });
+    const slot = addSlot(SERVER_BUTTON);
+    registry.register('Herbs', slot);
+    const { button, clicks } = mountButton(shown[0].container);
+    registry.markReady('Herbs');
+
+    button?.click();
+    expect(asked).toBe(0);
+    expect(clicks).toHaveLength(1);
+  });
+
+  it('moves the focus from the server HTML to the component once it is ready', () => {
+    const { registry, shown } = createRecordingRegistry();
+    const slot = addSlot(SERVER_BUTTON);
+    slot.querySelector('button')?.focus();
+    registry.register('Herbs', slot);
+    const { button } = mountButton(shown[0].container);
+    registry.markReady('Herbs');
+    expect(document.activeElement).toBe(button);
   });
 
   it('hides a variant left without a slot once the commit is over, unless a slot takes it', async () => {

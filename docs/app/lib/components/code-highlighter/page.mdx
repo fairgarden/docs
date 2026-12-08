@@ -233,9 +233,10 @@ What the slot changes, because the portal is the highlighter's, not the slot's:
   Wrap the component itself instead, or provide them above the highlighter.
 - The `component` is the slot, not the demo's element: `cloneElement` or a check on
   its `type` sees the slot.
-- The browser mounts the component fresh once the page has hydrated: the server's HTML
-  shows until it has, but anything done to that HTML (clicks, typed input, focus,
-  scroll, an iframe's page) starts over.
+- The browser mounts the component fresh once the page has hydrated, and the server's
+  HTML shows until it has. A click on that HTML mounts the component at once and lands
+  on the component, and the focus moves over with it. Anything else done to that HTML
+  (typed input, scroll, an iframe's page) starts over.
 - At the swap the component's DOM moves from one slot to the other, and leaves the
   page for a moment on the way: React state survives, but focus, an iframe's page and
   media playback don't.

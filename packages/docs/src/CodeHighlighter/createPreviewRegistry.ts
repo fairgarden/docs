@@ -11,6 +11,11 @@ export interface PreviewRegistryEvents {
    * its time to mount.
    */
   show: (variant: string, slot: HTMLElement, container: HTMLElement, covered: boolean) => void;
+  /**
+   * Render the variant's component into `container` before returning, if it can: the
+   * reader has clicked the server's HTML that covers it.
+   */
+  showNow: (variant: string, slot: HTMLElement, container: HTMLElement) => void;
   /** The variant has had no slot since the last commit: its last one is hidden, or gone. */
   hide: (variant: string) => void;
 }
@@ -46,6 +51,16 @@ function clearServerHtml(container: HTMLElement) {
   }
 }
 
+/** Moves the focus from the server's copy of a component to the same element of the client's. */
+function moveFocus(server: Element, container: Element) {
+  const focused = server.ownerDocument.activeElement;
+  const counterpart =
+    focused && server.contains(focused) ? findCounterpart(focused, server, container) : undefined;
+  if (counterpart instanceof HTMLElement || counterpart instanceof SVGElement) {
+    counterpart.focus({ preventScroll: true });
+  }
+}
+
 /**
  * Where each variant's slots are, and the container its component renders into, for
  * `usePreviewHost`. A variant's container goes into the first of its slots in the
@@ -55,13 +70,16 @@ function clearServerHtml(container: HTMLElement) {
  * takes the component over first.
  *
  * Neither the client's copy of the server's HTML nor a component in a new slot plays
- * its CSS animations again (see `carryAnimations`).
+ * its CSS animations again (see `carryAnimations`). The server's HTML has no handlers,
+ * so a click on it has the component mount at once and lands on the component, and the
+ * focus goes from the one to the other.
  */
 export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewRegistry {
   const slots = new Map<string, HTMLElement[]>();
   const containers = new Map<string, HTMLElement>();
   const ready = new Set<string>();
   const played = new Map<string, PlayedAnimations>();
+  const clickListeners = new Map<string, () => void>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   function getContainer(variant: string) {
@@ -73,6 +91,38 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       containers.set(variant, container);
     }
     return container;
+  }
+
+  function stopListening(variant: string) {
+    clickListeners.get(variant)?.();
+    clickListeners.delete(variant);
+  }
+
+  /**
+   * While the server's HTML covers a component, a click on it is meant for the
+   * component: it mounts now, and gets the click on the element the reader clicked.
+   * A component that can't mount yet leaves the click to the server's HTML, as before.
+   */
+  function listenForClicks(variant: string, slot: HTMLElement, container: HTMLElement) {
+    stopListening(variant);
+    const onClick = (event: MouseEvent) => {
+      const server = container.nextElementSibling;
+      const { target } = event;
+      if (!server || !(target instanceof Element) || !server.contains(target)) {
+        return;
+      }
+      events.showNow(variant, slot, container);
+      const counterpart = ready.has(variant)
+        ? findCounterpart(target, server, container)
+        : undefined;
+      if (counterpart) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        counterpart.dispatchEvent(new MouseEvent('click', event));
+      }
+    };
+    slot.addEventListener('click', onClick, true);
+    clickListeners.set(variant, () => slot.removeEventListener('click', onClick, true));
   }
 
   function update(variant: string) {
@@ -104,6 +154,11 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
       }
       played.delete(variant);
       const covered = !ready.has(variant) && container.nextSibling !== null;
+      if (covered) {
+        listenForClicks(variant, slot, container);
+      } else {
+        stopListening(variant);
+      }
       events.show(variant, slot, container, covered);
       return;
     }
@@ -146,18 +201,24 @@ export function createPreviewRegistry(events: PreviewRegistryEvents): PreviewReg
         carryAnimations(container, readAnimations(server), (element) =>
           findCounterpart(element, container, server),
         );
+        moveFocus(server, container);
       }
+      stopListening(variant);
       clearServerHtml(container);
     },
     forget(variant) {
       ready.delete(variant);
       played.delete(variant);
+      stopListening(variant);
     },
     dispose() {
       for (const timer of timers.values()) {
         clearTimeout(timer);
       }
       timers.clear();
+      for (const variant of Array.from(clickListeners.keys())) {
+        stopListening(variant);
+      }
     },
   };
 }

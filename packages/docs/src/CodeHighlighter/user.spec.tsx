@@ -27,6 +27,7 @@
  * component's user cases; keep them readable over clever.
  */
 import * as React from 'react';
+import * as ReactDOMClient from 'react-dom/client';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { CodeHighlighterClient } from './CodeHighlighterClient';
@@ -43,6 +44,7 @@ import {
   HeldPage,
   Loading,
   SwappingPage,
+  createLoadingPage,
   makePreview,
   twoVariants,
 } from './PreviewSlot.testUtils';
@@ -498,6 +500,34 @@ describe('CodeHighlighter demo preview', () => {
     expect(content.contains(preview)).toBe(true);
     expect(preview.dataset.id).toBe('1');
     expect(counts).toEqual({ mounts: 1, unmounts: 0 });
+  });
+
+  it('answers a click on the preview that comes before the browser has mounted it', async () => {
+    function Counter() {
+      const [count, setCount] = React.useState(0);
+      return (
+        <button type="button" data-testid="preview" onClick={() => setCount(count + 1)}>
+          {count} clicks
+        </button>
+      );
+    }
+    // The server's HTML for the loading state, with the preview's button in it.
+    const page = document.createElement('div');
+    page.innerHTML =
+      '<div data-testid="loading"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><button type="button" data-testid="preview">0<!-- --> clicks</button></div></div></div>';
+    document.body.append(page);
+    let root: ReactDOMClient.Root | undefined;
+    try {
+      await act(async () => {
+        root = ReactDOMClient.hydrateRoot(page, createLoadingPage(Counter));
+        // The page has yet to hydrate: this is the server's button.
+        screen.getByTestId('preview').click();
+      });
+      expect(screen.getByTestId('preview').textContent).toBe('1 clicks');
+    } finally {
+      act(() => root?.unmount());
+      page.remove();
+    }
   });
 
   it('shows the preview of the variant the user switches to, and unmounts the last', async () => {

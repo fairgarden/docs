@@ -91,6 +91,33 @@ describe('usePreviewHost', () => {
     expect(slot.querySelector('[data-testid="herbs"]')).not.toBeNull();
   });
 
+  it('mounts a component at once for a click on the server HTML, and clicks it there', () => {
+    let clicks = 0;
+    const { portals } = renderHost({
+      Herbs: (
+        <button
+          type="button"
+          data-testid="herbs"
+          onClick={() => {
+            clicks += 1;
+          }}
+        >
+          herbs
+        </button>
+      ),
+    });
+    const slot = addSlot('<div data-preview=""><button data-testid="server">herbs</button></div>');
+    let mountedBeforeClick = true;
+    act(() => {
+      ReactDOM.flushSync(() => portals.register('Herbs', slot));
+      mountedBeforeClick = slot.querySelector('[data-testid="herbs"]') !== null;
+      slot.querySelector<HTMLElement>('[data-testid="server"]')?.click();
+    });
+    expect(mountedBeforeClick).toBe(false);
+    expect(clicks).toBe(1);
+    expect(slot.querySelector('[data-testid="server"]')).toBeNull();
+  });
+
   it('leaves the server HTML in the slot until the component has committed', async () => {
     let resolve: () => void = () => {};
     const loaded = new Promise<void>((done) => {

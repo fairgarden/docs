@@ -21,8 +21,9 @@ import { PreviewPortalsContext } from './PreviewPortalsContext';
  * `ContentLoading` that places it: providers, error and Suspense boundaries, and
  * React event handlers they put around it don't reach it (the highlighter's own
  * contexts do). The browser mounts it fresh once the page has hydrated, so state in the
- * server's HTML (typed input, focus, scroll, an iframe's page) starts over; that HTML
- * stays in the slot until the component has committed. Its CSS animations don't start
+ * server's HTML (typed input, scroll, an iframe's page) starts over; that HTML stays in
+ * the slot until the component has committed, and a click on it mounts the component at
+ * once and lands on the component. Its CSS animations don't start
  * over, there or at the swap (see `carryAnimations`). A component that has already
  * mounted moves into a new slot before the effects around the slot run, but one that
  * mounts with its slot (on hydration, or when the content shows another variant)

@@ -1,7 +1,7 @@
 /**
  * What only a browser shows of a `PreviewSlot`: a preview's CSS animations, which the
  * browser starts over for the client's copy of the server's HTML and for a preview that
- * moves to another slot.
+ * moves to another slot, and what a click on the server's HTML does by default.
  */
 import * as React from 'react';
 import * as ReactDOMClient from 'react-dom/client';
@@ -70,7 +70,37 @@ function waitForFrames() {
   });
 }
 
+function Toggle() {
+  const [on, setOn] = React.useState(false);
+  return (
+    <label data-testid="preview">
+      <input type="checkbox" checked={on} onChange={(event) => setOn(event.target.checked)} />
+      {on ? 'on' : 'off'}
+    </label>
+  );
+}
+
+// The server's HTML for `createLoadingPage(Toggle)`.
+const TOGGLE_SERVER_HTML =
+  '<div data-testid="loading"><div data-preview-slot="" style="display:contents"><div data-preview="" style="display:contents"><label data-testid="preview"><input type="checkbox"/>off</label></div></div></div>';
+
 describe('PreviewSlot in a browser', () => {
+  it('ticks the box of the component for a click on the box in the server HTML', async () => {
+    const page = addPage(TOGGLE_SERVER_HTML);
+    const serverBox = page.querySelector('input');
+    const root = ReactDOMClient.hydrateRoot(page, createLoadingPage(Toggle));
+    onTestFinished(() => root.unmount());
+    // The page has yet to hydrate: this is the server's box, which nothing listens to.
+    serverBox?.click();
+
+    await vi.waitFor(() => {
+      const box = page.querySelector('input');
+      expect(box).not.toBe(serverBox);
+      expect(box?.checked).toBe(true);
+    });
+    expect(page.querySelector('[data-testid="preview"]')?.textContent).toBe('on');
+  });
+
   it('plays no entrance again when the browser mounts a component over the server HTML', async () => {
     const page = addPage(SERVER_HTML);
     const serverPreview = page.querySelector('[data-testid="preview"]');

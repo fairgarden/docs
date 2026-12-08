@@ -197,10 +197,12 @@ Nesting the markdown exposes a few pipeline limits:
   `getAnimations`, so this is tested in `*.browser.tsx` files. In jsdom tests `act` also runs
   transitions to their end: to see what shows before a transition renders, make the update in
   `flushSync` and look before `act` returns.
-- E2E tests that interact with a preview must still wait for the content first: the tabs stop
-  being disabled, and an inline copy button is relabeled from `Copy code` to
-  `Copy <file> source`. Until the browser has mounted the preview, it is the server's inert
-  HTML, and the swap moves its DOM, which drops focus and reloads iframes.
+- A click on a preview is safe once the page hydrates: on the server's HTML it mounts the
+  component at once and lands on the component. E2E tests that type into, drag or hover a
+  preview must still wait for the content first: the tabs stop being disabled, and an inline
+  copy button is relabeled from `Copy code` to `Copy <file> source`. Until the browser has
+  mounted the preview, it is the server's inert HTML, and the swap moves its DOM, which drops
+  focus and reloads iframes.
 - Keep the fixed waits in live-editing e2e tests (`demo-live/test.ts`, `live-garden/test.ts`).
   While the editing engine warms up, the browser accepts keystrokes the engine never hears,
   and no DOM state tells the two apart. Retrying the edit does not help either: retyping the

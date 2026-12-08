@@ -17,6 +17,14 @@ interface Shown {
   hidden?: boolean;
 }
 
+/** `shown` with the variant in the slot, or `shown` itself when it is there already. */
+function showInSlot(variant: string, slot: HTMLElement, container: HTMLElement) {
+  return (shown: Record<string, Shown>) =>
+    shown[variant]?.slot === slot && !shown[variant].hidden
+      ? shown
+      : { ...shown, [variant]: { slot, container } };
+}
+
 /** `shown` without the variant, or `shown` itself when it isn't there. */
 function removeShown(shown: Record<string, Shown>, variant: string) {
   if (!(variant in shown)) {
@@ -45,8 +53,9 @@ function PreviewReady(props: { variant: string; onReady: (variant: string) => vo
  * slot on the page, to render somewhere that stays mounted through the swap.
  *
  * While the server's HTML shows in a component's place its mount is a transition, so a
- * hydrated page of previews mounts without one long task. With nothing to show there,
- * on a page the browser rendered, it mounts with its slot, before the next paint.
+ * hydrated page of previews mounts without one long task, unless the reader clicks that
+ * HTML: then it mounts at once. With nothing to show there, on a page the browser
+ * rendered, it mounts with its slot, before the next paint.
  *
  * With no slot registered the component unmounts, unless its slot is only hidden: a
  * Suspense boundary that suspends again, or an `<Activity mode="hidden">`, unregisters
@@ -58,15 +67,14 @@ export function usePreviewHost(components: Components | undefined) {
   const [registry] = React.useState(() =>
     createPreviewRegistry({
       show(variant, slot, container, covered) {
-        const showInSlot = (previous: Record<string, Shown>) =>
-          previous[variant]?.slot === slot && !previous[variant].hidden
-            ? previous
-            : { ...previous, [variant]: { slot, container } };
         if (covered) {
-          React.startTransition(() => setShown(showInSlot));
+          React.startTransition(() => setShown(showInSlot(variant, slot, container)));
         } else {
-          setShown(showInSlot);
+          setShown(showInSlot(variant, slot, container));
         }
+      },
+      showNow(variant, slot, container) {
+        ReactDOM.flushSync(() => setShown(showInSlot(variant, slot, container)));
       },
       hide(variant) {
         setShown((previous) => {
