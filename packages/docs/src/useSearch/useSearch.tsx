@@ -501,32 +501,12 @@ export function useSearch(options: UseSearchOptions): UseSearchResult<SearchSche
         });
       });
 
-      // Insert a dummy document with all fields to ensure QPS plugin initializes stats for all properties.
-      // This is needed because QPS only creates stats for properties that have data inserted.
-      // Using empty strings ensures no false matches while still initializing the stats.
-      const dummyDoc = {
-        type: '',
-        group: '',
-        title: '',
-        description: '',
-        slug: '',
-        sectionTitle: '',
-        prefix: '',
-        path: '',
-        keywords: '',
-        page: '',
-        pageKeywords: '',
-        sections: '',
-        subsections: '',
-        part: '',
-        export: '',
-        props: '',
-        dataAttributes: '',
-        cssVariables: '',
-        section: '',
-        subsection: '',
-      };
-      await insertMultiple(searchIndex, [dummyDoc, ...pages]);
+      // The QPS plugin only creates stats for a property once a document has it, and throws
+      // when a search reaches one without. Not every site fills every property (one that
+      // documents no API has no `types`), so a blank document with the whole schema goes in
+      // first. Its empty strings match nothing.
+      const blankDoc = Object.fromEntries(Object.keys(searchSchema).map((field) => [field, '']));
+      await insertMultiple(searchIndex, [blankDoc, ...pages]);
 
       const pageResultsGrouped = Object.entries(pageResultsByGroup).map(([group, items]) => ({
         group,
